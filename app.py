@@ -3,7 +3,7 @@ from flask import Flask,request,jsonify,session, redirect, url_for,render_templa
 from functools import wraps
 from flask_cors import CORS
 import kisa_utils as kutils
-#import jwt
+# import jwt
 from datetime import datetime, timedelta
 from auth_utils import generate_token, decode_token
 from flask_mail import Mail, Message
@@ -18,7 +18,7 @@ app.config['SECRET_KEY'] = kutils.config.getValue('bmsDb/SECRETE_KEY')
 # Configure Flask-Mail with your SMTP server details
 app.config['MAIL_SERVER'] = 'smtp.gmail.com'
 app.config['MAIL_PORT'] = 587 #465
-app.config['MAIL_userNAME'] = kutils.config.getValue('bmsDb/email')#  # Your email
+app.config['MAIL_USERNAME'] = kutils.config.getValue('bmsDb/email')#  # Your email
 app.config['MAIL_PASSWORD'] = kutils.config.getValue('bmsDb/mailPassword')   # Your email password or app-specific password
 app.config['MAIL_USE_TLS'] = True
 app.config['MAIL_USE_SSL'] = False 
@@ -260,7 +260,7 @@ def login():
 
 
 @app.route('/profile', methods=['POST'])
-@token_required(['user', 'MANAGER', 'ADMIN'])
+@token_required(['user', 'MANAGER', 'ADMIN','CTO'])
 def dashboard():
     userName = request.user['user_name']
     roleId = request.user['role_id']

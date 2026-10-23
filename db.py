@@ -2188,12 +2188,12 @@ if __name__ == "__main__":
         'entryId':kutils.codes.new(),
         'timestamp':kutils.dates.currentTimestamp(),
         'userId':kutils.codes.new(),
-        'userName':'Parrot',
+        'userName':'Parrot1',
         'password':'hello123',
         # 'roles':'MANAGER',
-        'email':'adamzhakeam@gmail.com',
-        'phoneNumber':'',
-        'roleId':'Da9zqHxXnYwm'
+        'email':'adamzhakeam2@gmail.com',
+        'phoneNumber':'0771995503',
+        'roleId':'VJ5J4YDGv5a3'
     }
     
     aghi = {
@@ -2250,8 +2250,8 @@ if __name__ == "__main__":
     # pprint.pprint(fetchAllProductsWithDiscount())
     # print(fetchSpecificProductById({'productId':'fYppObCw7JYX'}))
     # print(setProductFlatDiscountPrice(discountingDetails))
-    pprint.pprint(fetchAllCustomers())  
-    # print(createRoles({'role':'MANAGER','others':{}})) 
+    # pprint.pprint(fetchAllCustomers())  
+    # print(createRoles({'role':'ADMIN','others':{}})) 
     # print(addOpeningBalanceToCashdrawer(openingBalance)) 
     # print(fetchCashDrawerByDate())
     # print(addClosingBalance(closingDetails))
