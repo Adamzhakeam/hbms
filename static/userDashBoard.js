@@ -1,281 +1,226 @@
-const  sideMenu = document.querySelector('aside');
-const menuBtn = document.querySelector('#menu_bar');
-const closeBtn = document.querySelector('#close_btn');
-
-
-const themeToggler = document.querySelector('.theme-toggler');
-
-
-
-menuBtn.addEventListener('click',()=>{
-       sideMenu.style.display = "block"
-})
-closeBtn.addEventListener('click',()=>{
-    sideMenu.style.display = "none"
-})
-
-themeToggler.addEventListener('click',()=>{
-     document.body.classList.toggle('dark-theme-variables')
-     themeToggler.querySelector('span:nth-child(1').classList.toggle('active')
-     themeToggler.querySelector('span:nth-child(2').classList.toggle('active')
-})
-document.addEventListener('DOMContentLoaded', () => {
-    fetchTotalSales();
-});
-
-// =======this module below responsible for to earnings 
-
-document.addEventListener('DOMContentLoaded', () => {
-    fetchTotalAmountPaid();
-  });
-  
-  function fetchTotalAmountPaid() {
-    fetch('http://127.0.0.1:5000/fetchAllSales', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json'
-        }
-    })
-    .then(response => response.json())
-    .then(data => {
-        if (data.status) {
-            const totalAmountPaid = calculateTotalAmountPaid(data.log);
-            updateTotalAmountPaid(totalAmountPaid);
-        } else {
-            console.error('Failed to fetch sales:', data.log);
-            updateTotalAmountPaid(0); // Set to 0 if there's an error or no sales
-        }
-    })
-    .catch(error => {
-        console.error('Error fetching sales:', error);
-        updateTotalAmountPaid(0); // Set to 0 if there's an error
-    });
+const modules = [
+  {
+    title: 'Customers',
+    description: 'Manage customer records, contacts, and account details.',
+    icon: 'people',
+    href: '/templates/customer.html',
+    type: 'Sales'
+  },
+  {
+    title: 'Products',
+    description: 'Monitor stock levels, product info, and inventory updates.',
+    icon: 'inventory_2',
+    href: '/templates/products.html',
+    type: 'Inventory'
+  },
+  {
+    title: 'Categories',
+    description: 'Organize inventory by category and product grouping.',
+    icon: 'category',
+    href: '/templates/category.html',
+    type: 'Inventory'
+  },
+  {
+    title: 'Units',
+    description: 'Track unit types and product measurements.',
+    icon: 'straighten',
+    href: '/templates/units.html',
+    type: 'Inventory'
+  },
+  {
+    title: 'Roles',
+    description: 'Define role permissions and user access groups.',
+    icon: 'admin_panel_settings',
+    href: '/templates/roles.html',
+    type: 'Access'
+  },
+  {
+    title: 'Users',
+    description: 'Create and manage staff profiles, accounts, and roles.',
+    icon: 'group',
+    href: '/templates/users.html',
+    type: 'Access'
+  },
+  {
+    title: 'Sales',
+    description: 'Create new sales and capture customer transactions.',
+    icon: 'point_of_sale',
+    href: '/templates/sales.html',
+    type: 'Sales'
+  },
+  {
+    title: 'Sales details',
+    description: 'View revenue details, transaction logs, and records.',
+    icon: 'receipt_long',
+    href: '/templates/salesDetails.html',
+    type: 'Sales'
+  },
+  {
+    title: 'Product sales',
+    description: 'Track product-level sales performance and summaries.',
+    icon: 'analytics',
+    href: '/templates/productSales.html',
+    type: 'Sales'
+  },
+  {
+    title: 'Generate invoice',
+    description: 'Create and issue professional customer invoices.',
+    icon: 'description',
+    href: '/templates/generateInvoice.html',
+    type: 'Finance'
+  },
+  {
+    title: 'Expenses',
+    description: 'Record and monitor business operating costs.',
+    icon: 'payments',
+    href: '/templates/expenses.html',
+    type: 'Finance'
+  },
+  {
+    title: 'Reports',
+    description: 'Review business insights and summary reports.',
+    icon: 'bar_chart',
+    href: '/templates/reports.html',
+    type: 'Reports'
+  },
+  {
+    title: 'Credits',
+    description: 'Manage customer credits and payment plans.',
+    icon: 'credit_score',
+    href: '/templates/credits.html',
+    type: 'Finance'
+  },
+  {
+    title: 'Debtors',
+    description: 'Track outstanding balances and debtor follow-up.',
+    icon: 'account_balance',
+    href: '/templates/debtors.html',
+    type: 'Finance'
+  },
+  {
+    title: 'Tickets',
+    description: 'Track customer or internal support issues and requests.',
+    icon: 'confirmation_number',
+    href: '/templates/tickets.html',
+    type: 'Support'
+  },
+  {
+    title: 'Profile',
+    description: 'Update account details and view your profile status.',
+    icon: 'person',
+    href: '/templates/profile.html',
+    type: 'Account'
+  },
+  {
+    title: 'Password reset',
+    description: 'Reset or recover access credentials securely.',
+    icon: 'lock_reset',
+    href: '/templates/passwordReset.html',
+    type: 'Account'
+  },
+  {
+    title: 'Reset password',
+    description: 'Open the password reset flow for user self-service.',
+    icon: 'vpn_key',
+    href: '/templates/resetPassword.html',
+    type: 'Account'
+  },
+  {
+    title: 'Admin dashboard',
+    description: 'View overall system performance and administration tools.',
+    icon: 'speed',
+    href: '/templates/adminDashboard.html',
+    type: 'Overview'
+  },
+  {
+    title: 'Product details',
+    description: 'Inspect detailed product records and product actions.',
+    icon: 'info',
+    href: '/templates/productDetails.html',
+    type: 'Inventory'
   }
-  
-  function calculateTotalAmountPaid(sales) {
-    let total = 0;
-    sales.forEach(sale => {
-        total += parseFloat(sale.amountPaid);
-    });
-    return total;
-  }
-  
-  function updateTotalAmountPaid(total) {
-    const totalAmountPaidElement = document.getElementById('totalAmountPaid');
-    totalAmountPaidElement.textContent = `ugx${total.toFixed(2)}`;
-  }
-//   ----- the number of sales made 
-document.addEventListener('DOMContentLoaded', () => {
-    fetchTotalSales();
-  });
-  
-  function fetchTotalSales() {
-    fetch('http://127.0.0.1:5000/fetchAllSales', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json'
-        }
-    })
-    .then(response => response.json())
-    .then(data => {
-        if (data.status) {
-            updateTotalSales(data.log.length);
-        } else {
-            console.error('Failed to fetch sales:', data.log);
-            updateTotalSales(0); // Set to 0 if there's an error or no sales
-        }
-    })
-    .catch(error => {
-        console.error('Error fetching sales:', error);
-        updateTotalSales(0); // Set to 0 if there's an error
-    });
-  }
-  
-  function updateTotalSales(total) {
-    const totalSalesElement = document.getElementById('totalNumberOfSale');
-    totalSalesElement.textContent = total;
-  }
-// ------the module is for fetching the total  products sold
-document.addEventListener('DOMContentLoaded', () => {
-    fetchTotalAmountSold();
-  });
-  
-  function fetchTotalAmountSold() {
-    fetch('http://127.0.0.1:5000/fetchAllProductSales', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json'
-        }
-    })
-    .then(response => response.json())
-    .then(data => {
-        if (data.status) {
-            const totalAmountSold = calculateTotalAmountSold(data.log);
-            updateTotalAmountSold(totalAmountSold);
-        } else {
-            console.error('Failed to fetch sales:', data.log);
-            updateTotalAmountSold(0); // Set to 0 if there's an error or no sales
-        }
-    })
-    .catch(error => {
-        console.error('Error fetching sales:', error);
-        updateTotalAmountSold(0); // Set to 0 if there's an error
-    });
-  }
-  
-  function calculateTotalAmountSold(products) {
-    let total = 0;
-    products.forEach(product => {
-        total += parseInt(product.quantity);
-    });
-    return total;
-  }
-  
-  function updateTotalAmountSold(total) {
-    const totalAmountPaidElement = document.getElementById('totalAmountOfProductsSold');
-    totalAmountPaidElement.textContent = `${total.toFixed(2)}`;
-  }
-//   ==== this module is responsible for fetching total number of products in stock===
-document.addEventListener('DOMContentLoaded', () => {
-    fetchProductsInStock();
-});
+];
 
-function fetchProductsInStock() {
-    fetch('http://127.0.0.1:5000/fetchAllProducts', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json'
-        }
-    })
-    .then(response => response.json())
-    .then(data => {
-        if (data.status) {
-            const totalProductsInStock = calculateTotalProductsInStock(data.log);
-            updateTotalProductsInStock(totalProductsInStock);
-        } else {
-            console.error('Failed to fetch products:', data.log);
-            updateTotalProductsInStock(0); // Set to 0 if there's an error or no products
-        }
-    })
-    .catch(error => {
-        console.error('Error fetching products:', error);
-        updateTotalProductsInStock(0); // Set to 0 if there's an error
-    });
+function renderModules() {
+  const grid = document.getElementById('moduleGrid');
+  if (!grid) return;
+
+  grid.innerHTML = modules.map((module) => `
+    <article class="module-card">
+      <div class="module-card-top">
+        <span class="module-icon">${module.icon}</span>
+        <span class="module-type">${module.type}</span>
+      </div>
+      <div>
+        <h4>${module.title}</h4>
+      </div>
+      <p>${module.description}</p>
+      <a href="${module.href}">Open</a>
+    </article>
+  `).join('');
 }
 
-function calculateTotalProductsInStock(products) {
-    let total = 0;
-    products.forEach(product => {
-        total += parseInt(product.productQuantity, 10); // Ensure productQuantity is parsed as an integer
-    });
-    return total;
-}
-
-function updateTotalProductsInStock(total) {
-    const totalAmountPaidElement = document.getElementById('stock');
-    totalAmountPaidElement.textContent = `${total.toFixed(2)}`;
-}
-
-// --- the code below is for extracting ------products wiith warning stock
-document.addEventListener('DOMContentLoaded', () => {
-    fetchProductsWithWarningStock();
-  });
-  
-  function fetchProductsWithWarningStock() {
-    fetch('http://127.0.0.1:5000/fetchAllProductsWithWarningStock', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json'
-        }
-    })
-    .then(response => response.json())
-    .then(data => {
-        if (data.status) {
-            updateTotalProductsWithWarningStock(data.log.length);
-        } else {
-            console.error('Failed to fetch products:', data.log);
-            updateTotalProductsWithWarningStock(0); // Set to 0 if there's an error or no sales
-        }
-    })
-    .catch(error => {
-        console.error('Error fetching sales:', error);
-        updateTotalProductsWithWarningStock(0); // Set to 0 if there's an error
-    });
-  }
-  
-  function updateTotalProductsWithWarningStock(total) {
-    const totalProductsWithWarningStock = document.getElementById('warningStock');
-    totalProductsWithWarningStock.textContent = total;
+async function fetchProfile() {
+  const token = localStorage.getItem('token');
+  if (!token) {
+    window.location.href = '/templates/index.html';
+    return;
   }
 
-//   ----the code below is responsible for the dshboard table ----
-document.addEventListener('DOMContentLoaded', () => {
-    fetchDebtorsData();
-});
-
-function fetchDebtorsData() {
-    fetch('http://127.0.0.1:5000/fetchAllUnclearedCredits', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json'
-        }
-    })
-    .then(response => response.json())
-    .then(data => {
-        if (data.status) {
-            populateDebtorsTable(data.log);
-        } else {
-            console.error('Failed to fetch debtors:', data.log);
-            populateDebtorsTable([]); // Populate with empty data if there's an error
-        }
-    })
-    .catch(error => {
-        console.error('Error fetching debtors:', error);
-        populateDebtorsTable([]); // Populate with empty data if there's an error
+  try {
+    const response = await fetch('http://127.0.0.1:5000/profile', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`
+      }
     });
-}
 
-function populateDebtorsTable(debtors) {
-    const tableBody = document.querySelector('table tbody');
-    tableBody.innerHTML = ''; // Clear existing table rows
-
-    debtors.forEach(debtor => {
-        const row = document.createElement('tr');
-
-        const soldToCell = document.createElement('td');
-        soldToCell.textContent = debtor.soldTo;
-        row.appendChild(soldToCell);
-
-        const soldByCell = document.createElement('td');
-        soldByCell.textContent = debtor.soldBy;
-        row.appendChild(soldByCell);
-
-        const amountInDebtCell = document.createElement('td');
-        amountInDebtCell.textContent = `UGX${debtor.amountInDebts}`;
-        row.appendChild(amountInDebtCell);
-
-        const paymentStatusCell = document.createElement('td');
-        paymentStatusCell.textContent = debtor.paymentStatus;
-        paymentStatusCell.className = getStatusClass(debtor.paymentStatus);
-        row.appendChild(paymentStatusCell);
-
-        tableBody.appendChild(row);
-    });
-}
-
-function getStatusClass(paymentStatus) {
-    switch(paymentStatus.toLowerCase()) {
-        case 'paid':
-            return 'delivered';
-        case 'due':
-            return 'pending';
-        case 'return':
-            return 'return';
-        case 'in progress':
-            return 'inProgress';
-        default:
-            return '';
+    const result = await response.json();
+    if (!result || !result.status) {
+      window.location.href = '/templates/index.html';
+      return;
     }
+
+    const userName = result.userName || 'User';
+    const role = result.role || 'Administrator';
+    const hour = new Date().getHours();
+
+    const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+
+    const userNameEl = document.getElementById('userName');
+    const userRoleEl = document.getElementById('userRole');
+    const greetingTextEl = document.getElementById('greetingText');
+    const roleBadgeEl = document.getElementById('roleBadge');
+
+    if (userNameEl) userNameEl.textContent = userName;
+    if (userRoleEl) userRoleEl.textContent = role;
+    if (greetingTextEl) greetingTextEl.textContent = greeting;
+    if (roleBadgeEl) roleBadgeEl.textContent = role;
+  } catch (error) {
+    console.error('Error fetching profile:', error);
+    window.location.href = '/templates/index.html';
+  }
 }
+
+function bindLogout() {
+  const logoutButtons = [
+    document.getElementById('logoutBtn'),
+    document.getElementById('logoutTopBtn')
+  ];
+
+  logoutButtons.forEach((button) => {
+    if (!button) return;
+    button.addEventListener('click', () => {
+      localStorage.removeItem('token');
+      window.location.href = '/templates/index.html';
+    });
+  });
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  renderModules();
+  bindLogout();
+  fetchProfile();
+});
 
 

@@ -315,7 +315,8 @@ def handleRegisterProduct():
                     'status':False,
                     'log': f'the value for {key} is missing please provide it '
                 }
-    productinsertionresponse = insertProductIntoDb(payload)# )
+    print(">>>>>>",payload)
+    productinsertionresponse = insertProductIntoDb(payload)
 
     return jsonify(productinsertionresponse)
 

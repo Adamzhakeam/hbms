@@ -4,24 +4,64 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Login</title>
-    <link rel="stylesheet" href="../static/style.css"> <!-- Link to your CSS file -->
-    <script src="../static/script.js" defer></script> <!-- Link to your JavaScript file -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../static/style.css">
+    <script src="../static/script.js" defer></script>
 </head>
 <body id="login">
-    <div class="login-container">
-        <form id="loginForm" class="login-form">
-            <h2>Login</h2>
-            <div class="form-group">
-                <label for="phone">Phone Number</label>
-                <input type="tel" id="phone" name="phone" placeholder="Enter your phone number or email" required>
+    <div class="login-shell">
+        <div class="login-visual" aria-hidden="true">
+            <div class="brand-chip">HBMS</div>
+            <div class="visual-content">
+                <p class="eyebrow">Business dashboard</p>
+                <h1>Smart sales management made simple.</h1>
+                <p class="visual-copy">Track inventory, manage customers, and monitor performance from one elegant workspace.</p>
             </div>
-            <div class="form-group">
-                <label for="password">Password</label>
-                <input type="password" id="password" name="password" placeholder="Enter your password" required>
+            <div class="stats-panel">
+                <div>
+                    <span>Live sales</span>
+                    <strong>1,284</strong>
+                </div>
+                <div>
+                    <span>Stock alerts</span>
+                    <strong>24</strong>
+                </div>
             </div>
-            <button type="submit">Login</button>
-        </form>
-        <p style="text-align: center; padding-top:5px;"><a href="../templates/resetPassword.html">Forgot Password?</a></p>
+        </div>
+
+        <div class="login-container">
+            <div class="login-header">
+                <p class="eyebrow">Welcome back</p>
+                <h2>Sign in</h2>
+            </div>
+
+            <form id="loginForm" class="login-form">
+                <div class="form-group">
+                    <label for="phone">Phone Number or Email</label>
+                    <input type="text" id="phone" name="phone" placeholder="Enter your phone number or email" required>
+                </div>
+                <div class="form-group">
+                    <label for="password">Password</label>
+                    <input type="password" id="password" name="password" placeholder="Enter your password" required>
+                </div>
+                <button type="submit" class="primary-btn">
+                    <span class="btn-label">Login</span>
+                </button>
+            </form>
+
+            <p class="login-meta"><a href="../templates/resetPassword.html">Forgot Password?</a></p>
+        </div>
+    </div>
+
+    <div id="noticeBackdrop" class="notice-backdrop hidden" aria-hidden="true">
+        <div class="notice-dialog" role="dialog" aria-modal="true">
+            <div class="notice-icon" id="noticeIcon">error</div>
+            <h3 id="noticeTitle">Login failed</h3>
+            <p id="noticeMessage">Please check your details and try again.</p>
+            <button id="closeNotice" type="button" class="close-btn">Close</button>
+        </div>
     </div>
 </body>
 </html>

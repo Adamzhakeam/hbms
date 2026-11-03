@@ -1,91 +1,131 @@
 <!DOCTYPE html>
 <html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Sales Module</title>
-    <link rel="stylesheet" href="../static/sales.css"> <!-- Link to your CSS file -->
-    <script src="../static/sales.js" defer></script> <!-- Link to your JavaScript file -->
-</head>
-<body id="sales">
-    <!-- Header Section -->
-    <header class="sales-header">
-        <div class="header-buttons">
-            <button id="homeButton" class="header-button">Home</button>
-            <button id="logoutButton" class="header-button">Logout</button>
+    <link rel="stylesheet" href="../static/sales.css" />
+    <script src="../static/sales.js" defer></script>
+  </head>
+  <body id="sales">
+    <div class="sales-shell">
+      <header class="sales-header">
+        <div>
+          <p class="eyebrow">Transactions</p>
+          <h1>Sales module</h1>
         </div>
-    </header>
 
-    <!-- Sales Form Section -->
-    <div class="sales-container">
+        <div class="header-buttons">
+          <button id="homeButton" class="header-button secondary-button">Home</button>
+          <button id="logoutButton" class="header-button danger-button">Logout</button>
+        </div>
+      </header>
+
+      <main class="sales-container">
         <form id="salesForm" class="sales-form">
-            <h2>Make a Sale</h2>
-
-            <div class="form-group">
-                <label for="product">Select Product</label>
-                <input type="text" id="productSearch" placeholder="Search product...">
-                <select id="productDropdown" required>
-                    <!-- Options will be populated dynamically -->
-                </select>
+          <div class="form-header">
+            <div>
+              <p class="label">Create</p>
+              <h2>Make a sale</h2>
             </div>
+          </div>
 
+          <div class="two-column">
             <div class="form-group">
-                <label for="quantity">Quantity</label>
-                <input type="number" id="quantity" name="quantity" min="1" placeholder="Enter quantity" required>
-            </div>
-
-            <div class="form-group flex-group">
-                <div>
-                    <label for="paymentType">Payment Type</label>
-                    <select id="paymentType" name="paymentType" required>
-                        <option value="cash">Cash</option>
-                        <option value="mobileMoney">Mobile Money</option>
-                        <option value="bankTransfer">Bank Transfer</option>
-                    </select>
-                </div>
-                <div>
-                    <label for="paymentStatus">Payment Status</label>
-                    <select name="paymentStatus" id="paymentStatus" required>
-                        <option value="cleared">Cleared</option>
-                        <option value="partialPayment">Partial Payment</option>
-                    </select>
-                </div>
+              <label for="productSearch">Search product</label>
+              <input type="text" id="productSearch" placeholder="Search product..." />
             </div>
 
             <div class="form-group">
-                <label for="soldTo">Sold To</label>
-                <select name="soldTo" id="soldTo" class="product-input" required>
-                    <option value="" disabled selected>Select a customer</option>
-                </select>
+              <label for="productDropdown">Select product</label>
+              <select id="productDropdown" required>
+                <option value="">Select a product</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="two-column">
+            <div class="form-group">
+              <label for="quantity">Quantity</label>
+              <input type="number" id="quantity" name="quantity" min="1" placeholder="Enter quantity" required />
             </div>
 
             <div class="form-group">
-                <label for="amountPaid">Amount Paid</label>
-                <input type="number" id="amountPaid" name="amountPaid" placeholder="Enter Amount" required>
+              <label for="amountPaid">Amount paid</label>
+              <input type="text" id="amountPaid" name="amountPaid" inputmode="numeric" pattern="[0-9]*[.,]?[0-9]*" placeholder="Enter amount" required />
+            </div>
+          </div>
+
+          <div class="two-column">
+            <div class="form-group">
+              <label for="paymentType">Payment type</label>
+              <select id="paymentType" name="paymentType" required>
+                <option value="cash">Cash</option>
+                <option value="mobileMoney">Mobile Money</option>
+                <option value="bankTransfer">Bank Transfer</option>
+              </select>
             </div>
 
-            <button type="button" id="addProduct">Add Product</button>
-            <h3>Selected Products</h3>
-            <table id="selectedProducts">
+            <div class="form-group">
+              <label for="paymentStatus">Payment status</label>
+              <select name="paymentStatus" id="paymentStatus" required>
+                <option value="cleared">Cleared</option>
+                <option value="partialPayment">Partial payment</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="soldTo">Sold to</label>
+            <select name="soldTo" id="soldTo" class="product-input" required>
+              <option value="" disabled selected>Select a customer</option>
+            </select>
+          </div>
+
+          <button type="button" id="addProduct" class="primary-button">Add product</button>
+
+          <div class="table-card">
+            <div class="table-header">
+              <h3>Selected products</h3>
+            </div>
+
+            <div class="table-wrap">
+              <table id="selectedProducts">
                 <thead>
-                    <tr>
-                        <th>Product</th>
-                        <th>Sale Price</th>
-                        <th>Quantity</th>
-                        <th>Total</th>
-                        <th>Remove</th>
-                    </tr>
+                  <tr>
+                    <th>Product</th>
+                    <th>Sale Price</th>
+                    <th>Quantity</th>
+                    <th>Total</th>
+                    <th>Remove</th>
+                  </tr>
                 </thead>
                 <tbody>
-                    <!-- Selected products will be added here dynamically -->
+                  <tr>
+                    <td colspan="5" class="empty-state">No products selected yet.</td>
+                  </tr>
                 </tbody>
-            </table>
-            <div class="form-group">
-                <label for="grandTotal">Grand Total:</label>
-                <span id="grandTotal">0</span>
+              </table>
             </div>
-            <button type="submit">Submit Sale</button>
+          </div>
+
+          <div class="summary-row">
+            <span>Grand total</span>
+            <strong id="grandTotal">UGX 0.00</strong>
+          </div>
+
+          <button type="submit" class="primary-button submit-button">Submit sale</button>
         </form>
+      </main>
     </div>
-</body>
+
+    <div id="backdrop" class="backdrop hidden" aria-modal="true" role="dialog" aria-labelledby="backdropTitle">
+      <div class="backdrop-card">
+        <div class="backdrop-icon" id="backdropIcon">!</div>
+        <h3 id="backdropTitle">Notice</h3>
+        <p id="backdropMessage">Something went wrong.</p>
+        <button id="closeBackdropBtn" class="primary-button" type="button">Close</button>
+      </div>
+    </div>
+  </body>
 </html>

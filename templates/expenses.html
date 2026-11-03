@@ -3,71 +3,135 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Expense MANAGER</title>
+    <title>Expense Manager</title>
     <link rel="stylesheet" href="../static/expenses.css" />
   </head>
   <body>
-    <!-- Backdrop for Registering Expenses -->
-    <div class="backdrop" id="expense-backdrop">
+    <div class="expenses-shell">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">Finance</p>
+          <h1 id="greeting">Good day</h1>
+        </div>
+
+        <div class="topbar-actions">
+          <div class="user-pill" id="user-info">Logged in</div>
+          <button class="secondary-btn" type="button" onclick="goHome()">Home</button>
+          <button class="danger-btn" id="logoutBtn" type="button">Logout</button>
+        </div>
+      </header>
+
+      <main class="content-panel">
+        <section class="toolbar-panel">
+          <div class="toolbar-header">
+            <div>
+              <p class="label">Overview</p>
+              <h2>Expense Manager</h2>
+            </div>
+
+            <button id="open-backdrop" class="primary-btn" type="button">Register New Expense</button>
+          </div>
+
+          <div class="control-grid">
+            <div class="control-box">
+              <label for="filter">Filter expenses</label>
+              <div class="inline-control">
+                <select id="filter">
+                  <option value="today">Today</option>
+                  <option value="thisWeek">This Week</option>
+                  <option value="thisMonth">This Month</option>
+                </select>
+                <button id="fetch-filtered" class="secondary-btn" type="button">Fetch</button>
+              </div>
+            </div>
+
+            <div class="control-box">
+              <label>Quick date search</label>
+              <div class="inline-control">
+                <button id="fetchByDateBtn" class="secondary-btn" type="button">Specific Date</button>
+                <input type="date" id="specificDate" />
+              </div>
+            </div>
+
+            <div class="control-box wide">
+              <label>Date range</label>
+              <div class="inline-control range-control">
+                <input type="date" id="dateFrom" placeholder="From" />
+                <input type="date" id="dateTo" placeholder="To" />
+                <button id="fetchByRangeBtn" class="secondary-btn" type="button">Fetch Range</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="card table-card">
+          <div class="card-header">
+            <div>
+              <p class="label">Transactions</p>
+              <h3>Registered expenses</h3>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Date of Expense</th>
+                  <th>Description</th>
+                  <th>Amount Spent</th>
+                  <th>Others</th>
+                </tr>
+              </thead>
+              <tbody id="expensesTableBody">
+                <tr>
+                  <td colspan="4" class="empty-state">Loading expenses...</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="total-row">
+            <span>Total Amount Spent</span>
+            <strong id="totalAmount">UGX 0.00</strong>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <div class="backdrop hidden" id="expense-backdrop" aria-modal="true" role="dialog" aria-labelledby="expenseModalTitle">
       <div class="expense-form">
-        <h2>Register Expense</h2>
-        <form id="expenseForm">
-          <label for="description">Description:</label>
-          <input type="text" id="description" name="description" required />
+        <div class="modal-header">
+          <h2 id="expenseModalTitle">Register Expense</h2>
+          <button type="button" class="close-modal-btn" id="close-backdrop" aria-label="Close expense form">×</button>
+        </div>
 
-          <label for="amountSpent">Amount Spent:</label>
-          <input type="number" id="amountSpent" name="amountSpent" required />
+        <form id="expenseForm" class="modern-form">
+          <div class="field">
+            <label for="description">Description</label>
+            <input type="text" id="description" name="description" required />
+          </div>
 
-          <label for="others">Others:</label>
-          <input type="text" id="others" name="others" />
+          <div class="field">
+            <label for="amountSpent">Amount spent</label>
+            <input type="number" id="amountSpent" name="amountSpent" min="0" step="0.01" required />
+          </div>
 
-          <button type="submit">Submit Expense</button>
-          <button type="button" id="close-backdrop">Cancel</button>
+          <div class="field">
+            <label for="others">Others</label>
+            <input type="text" id="others" name="others" />
+          </div>
+
+          <button type="submit" class="primary-btn submit-btn">Submit Expense</button>
         </form>
       </div>
     </div>
 
-    <!-- Main Content -->
-    <div class="container">
-      <h1>Expense MANAGER</h1>
-
-      <button id="open-backdrop">Register New Expense</button>
-
-      <div class="filter-options">
-        <label for="filter">Filter Expenses:</label>
-        <select id="filter">
-          <option value="today">Today</option>
-          <option value="thisWeek">This Week</option>
-          <option value="thisMonth">This Month</option>
-        </select>
-        <button id="fetch-filtered">Fetch</button>
-      </div>
-
-      <div class="date-filters">
-        <button id="fetchByDateBtn">Fetch by Specific Date</button>
-        <input type="date" id="specificDate" />
-        <button id="fetchByRangeBtn">Fetch Expenses From To</button>
-        <input type="date" id="dateFrom" />
-        <input type="date" id="dateTo" />
-      </div>
-
-      <h2>Registered Expenses</h2>
-      <table>
-        <thead>
-          <tr>
-            <th>Date of Expense</th>
-            <th>Description</th>
-            <th>Amount Spent</th>
-            <th>Others</th>
-          </tr>
-        </thead>
-        <tbody id="expensesTableBody">
-          <!-- Expenses will be populated here -->
-        </tbody>
-      </table>
-
-      <div class="total-amount">
-        <p>Total Amount Spent: <span id="totalAmount">0</span></p>
+    <div id="backdrop" class="backdrop hidden" aria-modal="true" role="dialog" aria-labelledby="backdropTitle">
+      <div class="backdrop-card">
+        <div class="backdrop-icon" id="backdropIcon">!</div>
+        <h3 id="backdropTitle">Notice</h3>
+        <p id="backdropMessage">Something went wrong.</p>
+        <button id="closeBackdropBtn" class="primary-btn" type="button">Close</button>
       </div>
     </div>
 

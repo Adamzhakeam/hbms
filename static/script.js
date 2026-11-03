@@ -426,37 +426,109 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 
 // ---log in aka index.hmtl page java script
+const noticeBackdrop = document.getElementById("noticeBackdrop");
+const noticeDialog = document.querySelector(".notice-dialog");
+const noticeTitle = document.getElementById("noticeTitle");
+const noticeMessage = document.getElementById("noticeMessage");
+const noticeIcon = document.getElementById("noticeIcon");
+const closeNoticeBtn = document.getElementById("closeNotice");
+const phoneInput = document.getElementById("phone");
+const passwordInput = document.getElementById("password");
+
+function setLoginErrorState() {
+  [phoneInput, passwordInput].forEach((input) => {
+    if (!input) return;
+    input.classList.add("invalid");
+  });
+}
+
+function clearLoginErrorState() {
+  [phoneInput, passwordInput].forEach((input) => {
+    if (!input) return;
+    input.classList.remove("invalid");
+  });
+}
+
+phoneInput?.addEventListener("input", clearLoginErrorState);
+passwordInput?.addEventListener("input", clearLoginErrorState);
+
+function showNotice(message, type = "error") {
+  if (!noticeBackdrop || !noticeTitle || !noticeMessage || !noticeDialog) return;
+
+  noticeMessage.textContent = message;
+  noticeTitle.textContent = type === "success" ? "Success" : type === "error" ? "Login failed" : "Notice";
+  noticeIcon.textContent = type === "success" ? "check_circle" : "error";
+
+  noticeDialog.classList.remove("success", "error");
+  if (type === "success") noticeDialog.classList.add("success");
+  if (type === "error") noticeDialog.classList.add("error");
+
+  noticeBackdrop.classList.remove("hidden");
+  noticeBackdrop.setAttribute("aria-hidden", "false");
+}
+
+function hideNotice() {
+  if (!noticeBackdrop) return;
+  noticeBackdrop.classList.add("hidden");
+  noticeBackdrop.setAttribute("aria-hidden", "true");
+}
+
+closeNoticeBtn?.addEventListener("click", hideNotice);
+noticeBackdrop?.addEventListener("click", (event) => {
+  if (event.target === noticeBackdrop) hideNotice();
+});
+
 document.getElementById("loginForm").onsubmit = async function (event) {
-  event.preventDefault(); // Prevent form submission
+  event.preventDefault();
 
-  let input = document.getElementById("phone").value;
-  let password = document.getElementById("password").value;
+  const input = document.getElementById("phone").value.trim();
+  const password = document.getElementById("password").value.trim();
 
-  // Check if input contains letters
-  let hasLetters = /[a-zA-Z]/.test(input);
+  if (!input || !password) {
+    setLoginErrorState();
+    showNotice("Please enter both your phone number/email and password.", "error");
+    return;
+  }
 
-  let phoneNumber = hasLetters ? "" : input;
-  let email = hasLetters ? input : "";
+  clearLoginErrorState();
+
+  const hasLetters = /[a-zA-Z]/.test(input);
+  const phoneNumber = hasLetters ? "" : input;
+  const email = hasLetters ? input : "";
+  const submitButton = document.querySelector("#loginForm .primary-btn");
+
+  if (submitButton) {
+    submitButton.disabled = true;
+    submitButton.querySelector(".btn-label").textContent = "Logging in...";
+  }
 
   try {
-    let response = await fetch("http://127.0.0.1:5000/login", {
+    const response = await fetch("http://127.0.0.1:5000/login", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ phoneNumber, email, password }), // Send modified payload
+      body: JSON.stringify({ phoneNumber, email, password }),
     });
 
-    let result = await response.json(); // Parse the JSON response
+    const result = await response.json();
+
     if (result.status) {
-      // console.log(">>>>>>>>token", result.token);
       localStorage.setItem("token", result.token);
       window.location.href = "/templates/usersDashboard.html";
-    } else {
-      alert(result.log); // Show error message if login fails
+      return;
     }
+
+    setLoginErrorState();
+    showNotice(result.log || "Your login details are incorrect. Please try again.", "error");
   } catch (error) {
     console.error("Error:", error);
-    alert("An error occurred. Please try again.");
+    setLoginErrorState();
+    showNotice("An error occurred while attempting to log in. Please try again.", "error");
+  } finally {
+    if (submitButton) {
+      submitButton.disabled = false;
+      submitButton.querySelector(".btn-label").textContent = "Login";
+    }
   }
 };

@@ -774,8 +774,8 @@ def login(userDetails:dict)->dict:
     with kutils.db.Api(dbPath,dbTable, readonly=True) as db:
         userFetchResponse = db.fetch(
             'users',
-            ['userId','userName','phoneNumber','password','roleId'],'phoneNumber=? or email=? and password=? ',
-            [userDetails['phoneNumber'],userDetails['email'],passwordHash],
+            ['userId','userName','phoneNumber','password','roleId'],'phoneNumber=?  and password=? ',
+            [userDetails['phoneNumber'],passwordHash],
             limit = 1,
             returnDicts=True,
             returnNamespaces=False,

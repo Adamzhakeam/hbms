@@ -1,29 +1,61 @@
 document.addEventListener("DOMContentLoaded", () => {
   const createCategoryBtn = document.getElementById("createCategoryBtn");
   const createCategoryModal = document.getElementById("createCategoryModal");
-  const closeModal = document.querySelector(".close");
+  const closeModalBtn = document.querySelector(".close-modal-btn");
   const createCategoryForm = document.getElementById("createCategoryForm");
   const categoryTableBody = document.getElementById("categoryTableBody");
+  const backdrop = document.getElementById("backdrop");
+  const backdropTitle = document.getElementById("backdropTitle");
+  const backdropMessage = document.getElementById("backdropMessage");
+  const backdropIcon = document.getElementById("backdropIcon");
+  const closeBackdropBtn = document.getElementById("closeBackdropBtn");
 
-  // Show category creation modal on button click
-  createCategoryBtn.addEventListener("click", () => {
-    createCategoryModal.style.display = "block";
+  function showBackdrop(title, message, type = "error") {
+    backdropTitle.textContent = title;
+    backdropMessage.textContent = message;
+    backdrop.classList.remove("hidden");
+
+    if (type === "success") {
+      backdropIcon.textContent = "✓";
+      backdropIcon.style.background = "rgba(16, 185, 129, 0.12)";
+      backdropIcon.style.color = "#10b981";
+    } else {
+      backdropIcon.textContent = "!";
+      backdropIcon.style.background = "rgba(239, 68, 68, 0.12)";
+      backdropIcon.style.color = "#ef4444";
+    }
+  }
+
+  function hideBackdrop() {
+    backdrop.classList.add("hidden");
+  }
+
+  closeBackdropBtn.addEventListener("click", hideBackdrop);
+  backdrop.addEventListener("click", (event) => {
+    if (event.target === backdrop) {
+      hideBackdrop();
+    }
   });
 
-  // Close modal when close button or outside modal is clicked
-  closeModal.onclick = function () {
-    createCategoryModal.style.display = "none";
-  };
+  function showCategoryModal() {
+    createCategoryModal.classList.remove("hidden");
+  }
 
-  window.onclick = function (event) {
+  function hideCategoryModal() {
+    createCategoryModal.classList.add("hidden");
+  }
+
+  createCategoryBtn.addEventListener("click", showCategoryModal);
+  closeModalBtn.addEventListener("click", hideCategoryModal);
+
+  createCategoryModal.addEventListener("click", (event) => {
     if (event.target === createCategoryModal) {
-      createCategoryModal.style.display = "none";
+      hideCategoryModal();
     }
-  };
+  });
 
-  // Handle form submission for creating category
   createCategoryForm.addEventListener("submit", async (event) => {
-    event.preventDefault(); // Prevent form's default submission behavior
+    event.preventDefault();
     const formData = new FormData(createCategoryForm);
     const payload = {};
 
@@ -31,8 +63,7 @@ document.addEventListener("DOMContentLoaded", () => {
       payload[key] = value;
     });
 
-    // Add the "others" key with an empty object
-    payload["others"] = {"createdBy":"parrot"};
+    payload["others"] = { createdBy: "parrot" };
 
     try {
       const response = await fetch("http://127.0.0.1:5000/createCategory", {
@@ -45,20 +76,19 @@ document.addEventListener("DOMContentLoaded", () => {
 
       const data = await response.json();
       if (data.status) {
-        alert("Category created successfully");
-        fetchAllCategories(); // Refresh the categories list
-        createCategoryModal.style.display = "none"; // Close the modal
-        createCategoryForm.reset(); // Clear the form
+        showBackdrop("Category created", "The new category was added successfully.", "success");
+        fetchAllCategories();
+        hideCategoryModal();
+        createCategoryForm.reset();
       } else {
-        alert("Error creating category: " + data.log);
+        showBackdrop("Creation failed", data.log || "Unable to create category.", "error");
       }
     } catch (error) {
       console.error("Error creating category:", error);
-      alert("Error creating category. Please check console for details.");
+      showBackdrop("Creation failed", "Unable to create category at the moment.", "error");
     }
   });
 
-  // Fetch and display all categories
   function fetchAllCategories() {
     fetch("http://127.0.0.1:5000/fetchAllCategories", {
       method: "POST",
@@ -71,22 +101,37 @@ document.addEventListener("DOMContentLoaded", () => {
         if (data.status) {
           displayCategories(data.log);
         } else {
-          alert("Error fetching categories: " + data.log);
+          showBackdrop("Load failed", data.log || "Unable to load categories.", "error");
         }
       })
-      .catch((error) => console.error("Error fetching categories:", error));
+      .catch((error) => {
+        console.error("Error fetching categories:", error);
+        showBackdrop("Load failed", "Unable to fetch categories right now.", "error");
+      });
   }
 
-  // Populate categories table
   function displayCategories(categories) {
-    categoryTableBody.innerHTML = ""; // Clear table
+    categoryTableBody.innerHTML = "";
+
+    if (!Array.isArray(categories) || categories.length === 0) {
+      categoryTableBody.innerHTML = '<tr><td colspan="1" class="empty-state">No categories found.</td></tr>';
+      return;
+    }
+
     categories.forEach((category) => {
       const row = document.createElement("tr");
-      row.innerHTML = `<td>${category.category}</td>`;
+      row.innerHTML = `<td>${category.category || "—"}</td>`;
       categoryTableBody.appendChild(row);
     });
   }
 
-  // Initial fetch to populate table
   fetchAllCategories();
+  document.getElementById("logout").addEventListener("click", function() {
+    localStorage.removeItem("token");
+    window.location.href = "/templates/index.html";
+  });
+
+  window.goHome = function() {
+    window.location.href = "/templates/usersDashboard.html";
+  };
 });

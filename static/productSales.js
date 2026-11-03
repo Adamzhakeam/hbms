@@ -2,27 +2,96 @@ document.addEventListener('DOMContentLoaded', () => {
     const fetchSpecificSalesBtn = document.getElementById('fetchSpecificProductSalesBtn');
     const fetchSalesFromToBtn = document.getElementById('fetchProductSalesFromToBtn');
     const salesTableBody = document.getElementById('salesTableBody');
+    const userName = document.getElementById('userName');
+    const mainRole = document.getElementById('mainRole');
+    const backdrop = document.getElementById('backdrop');
+    const backdropTitle = document.getElementById('backdropTitle');
+    const backdropMessage = document.getElementById('backdropMessage');
+    const backdropIcon = document.getElementById('backdropIcon');
+    const closeBackdropBtn = document.getElementById('closeBackdropBtn');
 
-    // Automatically fetch all product sales on page load
-    fetchSales('http://127.0.0.1:5000/fetchAllProductSales');
+    function showNotice(title, message, type = 'error') {
+        backdropTitle.textContent = title;
+        backdropMessage.textContent = message;
+        backdrop.classList.remove('hidden');
+
+        if (type === 'success') {
+            backdropIcon.textContent = '✓';
+            backdropIcon.style.background = 'rgba(16, 185, 129, 0.12)';
+            backdropIcon.style.color = '#10b981';
+        } else {
+            backdropIcon.textContent = '!';
+            backdropIcon.style.background = 'rgba(239, 68, 68, 0.12)';
+            backdropIcon.style.color = '#ef4444';
+        }
+    }
+
+    function hideNotice() {
+        backdrop.classList.add('hidden');
+    }
+
+    closeBackdropBtn.addEventListener('click', hideNotice);
+    backdrop.addEventListener('click', (event) => {
+        if (event.target === backdrop) {
+            hideNotice();
+        }
+    });
+
+    function getUserProfile() {
+        const token = localStorage.getItem('token');
+        if (!token) {
+            window.location.href = '/templates/index.html';
+            return;
+        }
+
+        fetch('http://127.0.0.1:5000/profile', {
+            method: 'POST',
+            headers: {
+                'Authorization': `Bearer ${token}`
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.status) {
+                userName.textContent = data.userName || 'User';
+                mainRole.textContent = data.role ? `• ${data.role}` : '';
+            } else {
+                showNotice('Session expired', data.log || 'Please sign in again.', 'error');
+                setTimeout(() => {
+                    window.location.href = '/templates/index.html';
+                }, 1200);
+            }
+        })
+        .catch(() => {
+            showNotice('Profile error', 'Unable to load profile information.', 'error');
+        });
+    }
+
+    document.getElementById('logout').addEventListener('click', () => {
+        localStorage.removeItem('token');
+        window.location.href = '/templates/index.html';
+    });
 
     fetchSpecificSalesBtn.addEventListener('click', () => {
-        const saleDate = prompt('Enter specific sale date (YYYY-MM-DD):');
-        if (saleDate) {
-            fetchSales('http://127.0.0.1:5000/fetchSpecificProductSales', { saleDate: saleDate });
+        const saleDate = document.getElementById('specificDate').value;
+        if (!saleDate) {
+            showNotice('Date required', 'Please select a specific sales date.', 'error');
+            return;
         }
+        fetchSales('http://127.0.0.1:5000/fetchSpecificProductSales', { saleDate });
     });
 
     fetchSalesFromToBtn.addEventListener('click', () => {
-        const dateFrom = prompt('Enter start date (YYYY-MM-DD):');
-        const dateTo = prompt('Enter end date (YYYY-MM-DD):');
-        if (dateFrom && dateTo) {
-            fetchSales('http://127.0.0.1:5000/fetchSpecificProductSalesFromTo', { dateFrom: dateFrom, dateTo: dateTo });
+        const dateFrom = document.getElementById('dateFrom').value;
+        const dateTo = document.getElementById('dateTo').value;
+        if (!dateFrom || !dateTo) {
+            showNotice('Date range required', 'Please select both start and end dates.', 'error');
+            return;
         }
+        fetchSales('http://127.0.0.1:5000/fetchSpecificProductSalesFromTo', { dateFrom, dateTo });
     });
 
     function fetchSales(endpoint, payload = {}) {
-        console.log('Fetching sales from endpoint:', endpoint, 'with payload:', payload);
         fetch(endpoint, {
             method: 'POST',
             headers: {
@@ -32,60 +101,77 @@ document.addEventListener('DOMContentLoaded', () => {
         })
         .then(response => response.json())
         .then(data => {
-            console.log('Fetched sales data:', data);
             if (data.status) {
                 fetchProductNames(data.log);
             } else {
-                alert('Error fetching sales: ' + data.log);
+                showNotice('Sales fetch failed', data.log || 'Unable to load product sales.', 'error');
             }
         })
-        .catch(error => console.error('Error fetching sales:', error));
+        .catch((error) => {
+            console.error('Error fetching sales:', error);
+            showNotice('Sales fetch failed', 'Unable to fetch product sales right now.', 'error');
+        });
     }
 
     function fetchProductNames(sales) {
         const productIds = [...new Set(sales.map(sale => sale.productId))];
-        console.log('Product IDs:', productIds); // Debugging log
-        Promise.all(productIds.map(productId => 
+
+        Promise.all(productIds.map(productId =>
             fetch('http://127.0.0.1:5000/fetchSpecificProductById', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json'
                 },
-                body: JSON.stringify({ productId: productId })
+                body: JSON.stringify({ productId })
             }).then(response => response.json())
         ))
         .then(productDetails => {
             const productNamesMap = {};
             productDetails.forEach(product => {
-                console.log('Product detail response:', product); // Log each product detail response
-                if (product.status) {
+                if (product.status && product.log && product.log[0]) {
                     const prod = product.log[0];
-                    productNamesMap[prod.productId] = prod.productName; // Map productId to productName
-                } else {
-                    console.error('Product not found:', product);
+                    productNamesMap[prod.productId] = prod.productName;
                 }
             });
-            console.log('Product Names Map:', productNamesMap); // Debugging log
             displaySales(sales, productNamesMap);
         })
-        .catch(error => console.error('Error fetching product names:', error));
+        .catch((error) => {
+            console.error('Error fetching product names:', error);
+            showNotice('Product lookup failed', 'Unable to match sales with product names.', 'error');
+        });
     }
 
     function displaySales(sales, productNamesMap) {
-        salesTableBody.innerHTML = ''; // Clear previous data
+        salesTableBody.innerHTML = '';
+
+        if (!Array.isArray(sales) || sales.length === 0) {
+            salesTableBody.innerHTML = '<tr><td colspan="6" class="empty-state">No sales found for the selected period.</td></tr>';
+            return;
+        }
+
         sales.forEach(sale => {
             const productName = productNamesMap[sale.productId] || 'Unknown Product';
-            console.log(`Mapping sale product ID ${sale.productId} to product name: ${productName}`); // Log the mapping
             const row = document.createElement('tr');
             row.innerHTML = `
-                <td>${sale.saleId}</td>
+                <td>${sale.saleId || '—'}</td>
                 <td>${productName}</td>
-                <td>${parseFloat(sale.unitPrice).toLocaleString()}</td>
-                <td>${sale.quantity}</td>
-                <td>${sale.units}</td>
-                <td>${parseFloat(sale.total).toLocaleString()}</td>
+                <td>${formatMoney(sale.unitPrice)}</td>
+                <td>${sale.quantity || 0}</td>
+                <td>${sale.units || '—'}</td>
+                <td>${formatMoney(sale.total)}</td>
             `;
             salesTableBody.appendChild(row);
         });
     }
+
+    function formatMoney(value) {
+        const amount = Number(value || 0);
+        return new Intl.NumberFormat('en-US', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        }).format(amount);
+    }
+
+    getUserProfile();
+    fetchSales('http://127.0.0.1:5000/fetchAllProductSales');
 });

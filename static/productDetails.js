@@ -1,11 +1,51 @@
 document.addEventListener('DOMContentLoaded', () => {
-    fetchAllProducts(1); // Fetch initial products on page load
+    fetchAllProducts(1);
     const searchInput = document.getElementById('searchInput');
     searchInput.addEventListener('input', debounce(searchProducts, 300));
+
+    document.getElementById('closeBackdropBtn').addEventListener('click', hideNotice);
+    document.getElementById('backdrop').addEventListener('click', (event) => {
+        if (event.target === event.currentTarget) {
+            hideNotice();
+        }
+    });
+
+    const logoutBtn = document.getElementById('logout');
+    if (logoutBtn) {
+        logoutBtn.addEventListener('click', () => {
+            localStorage.removeItem('token');
+            window.location.href = '../templates/index.html';
+        });
+    }
 });
 
 let currentPage = 1;
-let selectedProducts = []; // Array to store selected products
+let selectedProducts = [];
+
+function showNotice(title, message, type = 'error') {
+    const backdrop = document.getElementById('backdrop');
+    const titleEl = document.getElementById('backdropTitle');
+    const messageEl = document.getElementById('backdropMessage');
+    const iconEl = document.getElementById('backdropIcon');
+
+    titleEl.textContent = title;
+    messageEl.textContent = message;
+    backdrop.classList.remove('hidden');
+
+    if (type === 'success') {
+        iconEl.textContent = '✓';
+        iconEl.style.background = 'rgba(16, 185, 129, 0.12)';
+        iconEl.style.color = '#10b981';
+    } else {
+        iconEl.textContent = '!';
+        iconEl.style.background = 'rgba(239, 68, 68, 0.12)';
+        iconEl.style.color = '#ef4444';
+    }
+}
+
+function hideNotice() {
+    document.getElementById('backdrop').classList.add('hidden');
+}
 
 async function fetchAllProducts(page) {
     try {
@@ -22,16 +62,22 @@ async function fetchAllProducts(page) {
             populateTable(data.log);
             currentPage = page;
         } else {
-            alert(data.log);
+            showNotice('Load failed', data.log || 'Unable to load products.', 'error');
         }
     } catch (error) {
         console.error('Error fetching products:', error);
+        showNotice('Load failed', 'Unable to load products at the moment.', 'error');
     }
 }
 
 function populateTable(products) {
     const tableBody = document.getElementById('productTableBody');
     tableBody.innerHTML = '';
+
+    if (!Array.isArray(products) || products.length === 0) {
+        tableBody.innerHTML = '<tr><td colspan="6" class="empty-state">No products found.</td></tr>';
+        return;
+    }
 
     products.forEach(product => {
         const row = document.createElement('tr');
@@ -42,8 +88,8 @@ function populateTable(products) {
             <td>${product.productQuantity}</td>
             <td>${product.productSalePrice}</td>
             <td>
-                <button onclick="openEditModal('${product.productId}')">Edit</button>
-                <button onclick="selectProduct('${product.productId}', '${product.productName}', '${product.productCategory}', '${product.units}')">Select</button>
+                <button class="action-btn" type="button" onclick="openEditModal('${product.productId}')">Edit</button>
+                <button class="select-btn" type="button" onclick="selectProduct('${product.productId}', '${product.productName}', '${product.productCategory}', '${product.units}')">Select</button>
             </td>
         `;
         tableBody.appendChild(row);
@@ -59,7 +105,7 @@ async function searchProducts() {
     const searchType = document.querySelector('input[name="searchType"]:checked').value;
 
     if (!query) {
-        alert("Please enter a search term.");
+        showNotice('Search required', 'Please enter a search term.', 'error');
         return;
     }
 
@@ -88,10 +134,11 @@ async function searchProducts() {
         if (data.status) {
             populateTable(data.log);
         } else {
-            alert(data.log);
+            showNotice('Search failed', data.log || 'No matches found.', 'error');
         }
     } catch (error) {
         console.error('Error searching products:', error);
+        showNotice('Search failed', 'Unable to complete the search.', 'error');
     }
 }
 
@@ -99,30 +146,27 @@ function selectProduct(productId, productName, productCategory, units) {
     const product = { productId, productName, productCategory, units };
     if (!selectedProducts.some(p => p.productId === productId)) {
         selectedProducts.push(product);
-        alert(`${productName} added to selection.`);
+        showNotice('Added', `${productName} was added to selection.`, 'success');
     } else {
-        alert(`${productName} is already selected.`);
+        showNotice('Already selected', `${productName} is already selected.`, 'error');
     }
 }
 
 function generatePurchaseOrder() {
     if (selectedProducts.length === 0) {
-        alert("No products selected.");
+        showNotice('No products', 'Please select at least one product before generating a purchase order.', 'error');
         return;
     }
 
-    // Prepare purchase order data
     const purchaseOrder = {
         products: selectedProducts,
         timestamp: new Date().toISOString()
     };
 
-    // Log the purchase order (for debugging)
-    console.log("Purchase Order:", purchaseOrder);
+    console.log('Purchase Order:', purchaseOrder);
 
-    // Create a worksheet from the selected products
     const worksheetData = [
-        ["Product ID", "Product Name", "Category", "Units"] // Header row
+        ['Product ID', 'Product Name', 'Category', 'Units']
     ];
 
     selectedProducts.forEach(product => {
@@ -130,21 +174,16 @@ function generatePurchaseOrder() {
     });
 
     const worksheet = XLSX.utils.aoa_to_sheet(worksheetData);
-
-    // Create a workbook and add the worksheet
     const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, worksheet, "Purchase Order");
+    XLSX.utils.book_append_sheet(workbook, worksheet, 'Purchase Order');
 
-    // Generate the Excel file and trigger download
     const fileName = `Purchase_Order_${new Date().toISOString().split('T')[0]}.xlsx`;
     XLSX.writeFile(workbook, fileName);
 
-    alert("Purchase order generated and downloaded successfully.");
+    showNotice('Generated', 'Purchase order generated and downloaded successfully.', 'success');
 }
 
-// Function to open the edit modal and populate it with product details
 async function openEditModal(productId) {
-    console.log('Opening edit modal for productId:', productId); // Debugging log
     try {
         const response = await fetch('http://127.0.0.1:5000/fetchSpecificProductById', {
             method: 'POST',
@@ -165,23 +204,21 @@ async function openEditModal(productId) {
             document.getElementById('editProductQuantity').value = product.productQuantity;
             document.getElementById('editUnits').value = product.units;
             document.getElementById('editForm').setAttribute('data-product-id', product.productId);
-
-            document.getElementById('editModal').style.display = 'block';
+            document.getElementById('editModal').classList.remove('hidden');
         } else {
-            alert(data.log);
+            showNotice('Lookup failed', data.log || 'Unable to fetch product details.', 'error');
         }
     } catch (error) {
         console.error('Error opening edit modal:', error);
+        showNotice('Lookup failed', 'Unable to open the product editor.', 'error');
     }
 }
 
-// Function to close the edit modal
 function closeModal() {
-    document.getElementById('editModal').style.display = 'none';
-    document.getElementById('editForm').removeAttribute('data-product-id'); // Clear the product ID
+    document.getElementById('editModal').classList.add('hidden');
+    document.getElementById('editForm').removeAttribute('data-product-id');
 }
 
-// Function to update the product details
 async function updateProduct(event) {
     event.preventDefault();
     const productId = document.getElementById('editForm').getAttribute('data-product-id');
@@ -207,18 +244,18 @@ async function updateProduct(event) {
 
         const data = await response.json();
         if (data.status) {
-            alert('Product updated successfully');
+            showNotice('Updated', 'Product updated successfully.', 'success');
             closeModal();
             fetchAllProducts(currentPage);
         } else {
-            alert(data.log);
+            showNotice('Update failed', data.log || 'Unable to update product.', 'error');
         }
     } catch (error) {
         console.error('Error updating product:', error);
+        showNotice('Update failed', 'Unable to update product.', 'error');
     }
 }
 
-// Debounce function to delay execution of search function
 function debounce(func, delay) {
     let timeout;
     return function () {

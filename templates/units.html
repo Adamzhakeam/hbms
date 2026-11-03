@@ -7,36 +7,85 @@
     <link rel="stylesheet" href="../static/units.css">
 </head>
 <body>
-    <div class="header">
-        <h1 id="greeting"></h1>
-        <div class="user-info" id="user-info"></div>
-        <div class="buttons">
-            <button onclick="goHome()">Home</button>
-            <button id="logout">Logout</button>
-        </div>
+    <div class="units-shell">
+        <header class="topbar">
+            <div>
+                <p class="eyebrow">Settings</p>
+                <h1 id="greeting">Good day</h1>
+            </div>
+
+            <div class="topbar-actions">
+                <div class="user-pill" id="user-info">Logged in</div>
+                <button class="secondary-btn" type="button" onclick="goHome()">Home</button>
+                <button class="danger-btn" id="logout" type="button">Logout</button>
+            </div>
+        </header>
+
+        <main class="content-panel">
+            <section class="toolbar-panel">
+                <div class="toolbar-header">
+                    <div>
+                        <p class="label">Catalog</p>
+                        <h2>Unit Management</h2>
+                    </div>
+                </div>
+
+                <div class="panel-grid">
+                    <div class="card form-card">
+                        <div class="card-header">
+                            <div>
+                                <p class="label">Create</p>
+                                <h3>Add a unit</h3>
+                            </div>
+                        </div>
+
+                        <form id="createUnitForm" class="modern-form">
+                            <div class="field">
+                                <label for="unit">Unit name</label>
+                                <input type="text" id="unit" name="unit" placeholder="e.g. Pack, Box, Kg" required>
+                            </div>
+
+                            <button class="primary-btn" type="submit">Create Unit</button>
+                        </form>
+                    </div>
+
+                    <div class="card table-card">
+                        <div class="card-header">
+                            <div>
+                                <p class="label">Records</p>
+                                <h3>Available units</h3>
+                            </div>
+                        </div>
+
+                        <div class="table-wrap">
+                            <table id="unitsTable">
+                                <thead>
+                                    <tr>
+                                        <th>Unit ID</th>
+                                        <th>Unit</th>
+                                        <th>Notes</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="unitsTableBody">
+                                    <tr>
+                                        <td colspan="3" class="empty-state">Loading units...</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
     </div>
 
-    <div class="container">
-        <h1>Unit Management</h1>
-        <div id="createUnitContainer">
-            <h2>Create Unit</h2>
-            <form id="createUnitForm">
-                <label for="unit">Unit:</label>
-                <input type="text" id="unit" name="unit" required>
-                <button type="submit">Create Unit</button>
-            </form>
+    <div id="backdrop" class="backdrop hidden" aria-modal="true" role="dialog" aria-labelledby="backdropTitle">
+        <div class="backdrop-card">
+            <div class="backdrop-icon" id="backdropIcon">!</div>
+            <h3 id="backdropTitle">Notice</h3>
+            <p id="backdropMessage">Something went wrong.</p>
+            <button id="closeBackdropBtn" class="primary-btn" type="button">Close</button>
         </div>
-
-        <table id="unitsTable">
-            <thead>
-                <tr>
-                    <th>Unit ID</th>
-                    <th>Unit</th>
-                    <th>Others</th>
-                </tr>
-            </thead>
-            <tbody id="unitsTableBody"></tbody>
-        </table>
     </div>
 
     <script src="../static/units.js"></script>

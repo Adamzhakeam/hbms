@@ -5,180 +5,127 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Sales Details</title>
     <link rel="stylesheet" href="../static/salesDetails.css">
-    <!DOCTYPE html>
-    <!DOCTYPE html>
-    <html>
-    <head>
-        <title>Dashboard</title>
-        <style>
-            /* Inline CSS for header styling */
-            body, html {
-                margin: 0;
-                padding: 0;
-                font-family: Arial, sans-serif;
-            }
-            .header {
-                display: flex;
-                justify-content: space-between;
-                align-items: center;
-                padding: 10px 20px;
-                background-color: #4CAF50; /* Change as needed */
-                color: white;
-            }
-            .header h1 {
-                margin: 0;
-                font-size: 1.5em;
-            }
-            .header .buttons {
-                display: flex;
-                gap: 10px;
-            }
-            .header .buttons button {
-                padding: 5px 10px;
-                border: none;
-                background-color: #fff;
-                color: #4CAF50; /* Change as needed */
-                cursor: pointer;
-                font-size: 1em;
-            }
-            .header .buttons button:hover {
-                background-color: #ddd;
-            }
-            .header .user-info {
-                font-size: 1em;
-            }
-            @media (max-width: 600px) {
-                .header h1 {
-                    font-size: 1.2em;
-                }
-                .header .buttons button {
-                    padding: 5px 8px;
-                    font-size: 0.9em;
-                }
-                .header .user-info {
-                    font-size: 0.9em;
-                }
-                .Welcome{
-                  font-size: 1px;
-                }
-            }
-        </style>
-    </head>
-    <body class="heading">
-        <div class="header">
-            <h1 id="greeting"></h1>
-            <div class="user-info" id="user-info"></div>
-            <div class="buttons">
-                <button onclick="goHome()">Home</button>
-                <button id="logout">Logout</button>
-            </div>
-        </div>
-    
-         <p class="Welcome">Welcome, <span id="userName"></span></p>
-        <p class="Welcome">Your role: <span id="mainRole"></span></p> 
-    
-        <script>
-            // Function to fetch user data
-            async function fetchuserData() {
-                let token = localStorage.getItem('token');
-                console.log('>>>>>>>>>token', token);
-                if (!token) {
-                    alert('user not authenticated');
-                    window.location.href = '/templates/index.html';
-                    return;
-                }
-    
-                try {
-                    let response = await fetch('http://127.0.0.1:5000/profile', {
-                        method: 'POST',
-                        headers: {
-                            'Authorization': `Bearer ${token}`
-                        }
-                    });
-    
-                    let result = await response.json();
-                    if (result.status) {
-                        document.getElementById('userName').innerText = result.userName;
-                        document.getElementById('mainRole').innerText = result.role;
-    
-                        // Set the greeting and user info in the header
-                        const greetingElement = document.getElementById('greeting');
-                        const userInfoElement = document.getElementById('user-info');
-                        const currentHour = new Date().getHours();
-                        let greeting;
-    
-                        if (currentHour < 12) {
-                            greeting = "Good Morning";
-                        } else if (currentHour < 18) {
-                            greeting = "Good Afternoon";
-                        } else {
-                            greeting = "Good Evening";
-                        }
-    
-                        greetingElement.textContent = `${greeting},`;
-                        userInfoElement.textContent = `Logged in as: ${result.userName}`;
-                    } else {
-                        alert(result.log);
-                        window.location.href = '/templates/index.html';
-                    }
-                } catch (error) {
-                    console.error('Error:', error);
-                    alert('Failed to fetch user data');
-                    window.location.href = '/templates/index.html';
-                }
-            }
-    
-            // Fetch user data on page load
-            window.onload = fetchuserData;
-    
-            // Home button function
-            function goHome() {
-                window.location.href = '/templates/usersDashboard.html'; // Adjust URL as needed
-            }
-    
-            // Logout function
-            document.getElementById('logout').onclick = function() {
-                localStorage.removeItem('token');  // Clear the token from local storage
-                window.location.href = '/templates/index.html';  // Redirect to the login page
-            };
-        </script>
-    </body>
-    </html>
-    
 </head>
 <body id="salesDetails">
-    <div class="container">
-        <h1>Sales Details</h1>
-        <select id="salesFilterDropdown">
-            <option value="all">All Sales</option>
-            <option value="today">Today</option>
-            <option value="thisMonth">This Month</option>
-        </select>
-        <button id="fetchAllSalesBtn">Fetch All Sales</button>
-        <button id="fetchSpecificSalesBtn">Fetch Specific Sales</button>
-        <button id="fetchSalesFromToBtn">Fetch Sales From-To</button>
-        <div id="totalsContainer">
-            <p id="totalExpectedAmount">Total Expected Amount: 0.00</p>
-            <p id="totalAmountPaid">Total Amount Paid: 0.00</p>
-        </div>
-        <div id="salesTableContainer">
-            <table id="salesTable">
-                <thead>
-                    <tr>
-                        <th>Sold By</th>
-                        <th>Number Of Items Sold</th>
-                        <th>Expected Amount</th>
-                        <th>Amount Paid</th>
-                        <th>Payment Type</th>
-                        <th>Payment Status</th>
-                    </tr>
-                </thead>
-                <tbody id="salesTableBody">
-                    <!-- Sales data will be appended here -->
-                </tbody>
-            </table>
+    <div class="sales-shell">
+        <header class="topbar">
+            <div>
+                <p class="eyebrow">Overview</p>
+                <h1 id="greeting">Good day</h1>
+            </div>
+
+            <div class="topbar-actions">
+                <button class="secondary-btn" type="button" onclick="window.location.href='/templates/usersDashboard.html'">Home</button>
+                <button class="danger-btn" id="logoutBtn" type="button">Logout</button>
+            </div>
+        </header>
+
+        <main class="content-panel">
+            <section class="toolbar-panel">
+                <div class="toolbar-header">
+                    <div>
+                        <p class="label">Sales</p>
+                        <h2>Sales Details</h2>
+                    </div>
+
+                    <div class="toolbar-actions">
+                        <select id="salesFilterDropdown" aria-label="Filter sales">
+                            <option value="all">All Sales</option>
+                            <option value="today">Today</option>
+                            <option value="thisMonth">This Month</option>
+                        </select>
+                        <button class="secondary-btn" id="fetchAllSalesBtn" type="button">All Sales</button>
+                        <button class="secondary-btn" id="fetchSpecificSalesBtn" type="button">Specific Date</button>
+                        <button class="primary-btn" id="fetchSalesFromToBtn" type="button">Date Range</button>
+                    </div>
+                </div>
+
+                <div class="summary-grid">
+                    <article class="summary-card expected">
+                        <span class="summary-label">Expected</span>
+                        <strong id="totalExpectedAmount">UGX 0.00</strong>
+                    </article>
+
+                    <article class="summary-card paid">
+                        <span class="summary-label">Received</span>
+                        <strong id="totalAmountPaid">UGX 0.00</strong>
+                    </article>
+                </div>
+            </section>
+
+            <section class="card table-card">
+                <div class="table-header">
+                    <div>
+                        <p class="label">Transactions</p>
+                        <h3>Recent sales</h3>
+                    </div>
+                </div>
+
+                <div class="table-wrap">
+                    <table id="salesTable">
+                        <thead>
+                            <tr>
+                                <th>Sold By</th>
+                                <th>Items Sold</th>
+                                <th>Expected Amount</th>
+                                <th>Amount Paid</th>
+                                <th>Payment Type</th>
+                                <th>Payment Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="salesTableBody">
+                            <tr>
+                                <td colspan="6" class="empty-state">Loading sales...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <div id="backdrop" class="backdrop hidden" aria-modal="true" role="dialog" aria-labelledby="backdropTitle">
+        <div class="backdrop-card">
+            <div class="backdrop-icon" id="backdropIcon">!</div>
+            <h3 id="backdropTitle">Notice</h3>
+            <p id="backdropMessage">Something went wrong.</p>
+            <button id="closeBackdropBtn" class="primary-btn" type="button">Close</button>
         </div>
     </div>
+
+    <div id="dateBackdrop" class="backdrop hidden" aria-modal="true" role="dialog" aria-labelledby="dateModalTitle">
+        <div class="date-backdrop-card">
+            <div class="date-modal-header">
+                <h3 id="dateModalTitle">Select a date</h3>
+                <button type="button" class="close-modal-btn" id="closeDateModalBtn" aria-label="Close date picker">×</button>
+            </div>
+
+            <div class="date-field-group">
+                <div class="field" id="specificDateField">
+                    <label for="specificSaleDate">Sale date</label>
+                    <input id="specificSaleDate" type="date">
+                </div>
+
+                <div class="date-range-fields hidden" id="dateRangeFields">
+                    <div class="field">
+                        <label for="dateFromInput">From</label>
+                        <input id="dateFromInput" type="date">
+                    </div>
+
+                    <div class="field">
+                        <label for="dateToInput">To</label>
+                        <input id="dateToInput" type="date">
+                    </div>
+                </div>
+            </div>
+
+            <div class="date-modal-actions">
+                <button type="button" class="secondary-btn" id="cancelDateModalBtn">Cancel</button>
+                <button type="button" class="primary-btn" id="applyDateFilterBtn">Apply</button>
+            </div>
+        </div>
+    </div>
+
     <script src="../static/salesDetails.js"></script>
 </body>
 </html>

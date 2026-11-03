@@ -5,189 +5,97 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Product Management</title>
     <link rel="stylesheet" href="../static/style.css">
-    <!DOCTYPE html>
-    <html>
-    <head>
-        <!DOCTYPE html>
-        <html>
-        <head>
-            <title>Dashboard</title>
-            <style>
-                /* Inline CSS for header styling */
-                body, html {
-                    margin: 0;
-                    padding: 0;
-                    font-family: Arial, sans-serif;
-                }
-                .header {
-                    display: flex;
-                    justify-content: space-between;
-                    align-items: center;
-                    padding: 10px 20px;
-                    background-color: #4CAF50; /* Change as needed */
-                    color: white;
-                }
-                .header h1 {
-                    margin: 0;
-                    font-size: 1.5em;
-                }
-                .header .buttons {
-                    display: flex;
-                    gap: 10px;
-                }
-                .header .buttons button {
-                    padding: 5px 10px;
-                    border: none;
-                    background-color: #fff;
-                    color: #4CAF50; /* Change as needed */
-                    cursor: pointer;
-                    font-size: 1em;
-                }
-                .header .buttons button:hover {
-                    background-color: #ddd;
-                }
-                .header .user-info {
-                    font-size: 1em;
-                }
-                @media (max-width: 600px) {
-                    .header h1 {
-                        font-size: 1.2em;
-                    }
-                    .header .buttons button {
-                        padding: 5px 8px;
-                        font-size: 0.9em;
-                    }
-                    .header .user-info {
-                        font-size: 0.9em;
-                    }
-                    .Welcome{
-                      font-size: 1px;
-                    }
-                }
-            </style>
-        </head>
-        <body>
-            <div class="header">
-                <h1 id="greeting"></h1>
-                <div class="user-info" id="user-info"></div>
-                <div class="buttons">
-                    <button onclick="goHome()">Home</button>
-                    <button id="logout">Logout</button>
-                </div>
-            </div>
-        
-             <p class="Welcome">Welcome, <span id="userName"></span></p>
-            <p class="Welcome">Your role: <span id="role"></span></p> 
-        
-            <script>
-                // Function to fetch user data
-                async function fetchuserData() {
-                    let token = localStorage.getItem('token');
-                    console.log('>>>>>>>>>token', token);
-                    if (!token) {
-                        alert('user not authenticated');
-                        window.location.href = '/templates/index.html';
-                        return;
-                    }
-        
-                    try {
-                        let response = await fetch('http://127.0.0.1:5000/profile', {
-                            method: 'POST',
-                            headers: {
-                                'Authorization': `Bearer ${token}`
-                            }
-                        });
-        
-                        let result = await response.json();
-                        if (result.status) {
-                            document.getElementById('userName').innerText = result.userName;
-                            document.getElementById('role').innerText = result.role;
-        
-                            // Set the greeting and user info in the header
-                            const greetingElement = document.getElementById('greeting');
-                            const userInfoElement = document.getElementById('user-info');
-                            const currentHour = new Date().getHours();
-                            let greeting;
-        
-                            if (currentHour < 12) {
-                                greeting = "Good Morning";
-                            } else if (currentHour < 18) {
-                                greeting = "Good Afternoon";
-                            } else {
-                                greeting = "Good Evening";
-                            }
-        
-                            greetingElement.textContent = `${greeting},`;
-                            userInfoElement.textContent = `Logged in as: ${result.userName}`;
-                        } else {
-                            alert(result.log);
-                            window.location.href = '/templates/index.html';
-                        }
-                    } catch (error) {
-                        console.error('Error:', error);
-                        alert('Failed to fetch user data');
-                        window.location.href = '/templates/index.html';
-                    }
-                }
-        
-                // Fetch user data on page load
-                window.onload = fetchuserData;
-        
-                // Home button function
-                function goHome() {
-                    window.location.href = '/templates/usersDashboard.html'; // Adjust URL as needed
-                }
-        
-                // Logout function
-                document.getElementById('logout').onclick = function() {
-                    localStorage.removeItem('token');  // Clear the token from local storage
-                    window.location.href = '/templates/index.html';  // Redirect to the login page
-                };
-            </script>
-        </body>
-        </html>
 </head>
 <body>
-    <div id="app">
-        <h1>Product Management</h1>
+    <div class="product-page-shell">
+        <header class="product-topbar">
+            <div>
+                <p class="eyebrow">Operations</p>
+                <h1>Product Management</h1>
+            </div>
+            <div class="topbar-actions">
+                <button class="secondary-btn" type="button" onclick="window.location.href='/templates/usersDashboard.html'">Home</button>
+                <button class="danger-btn" id="logoutBtn" type="button">Logout</button>
+            </div>
+        </header>
 
-        <!-- Register Product -->
-        <section id="register-product">
-            <h2>Register Product</h2>
-            <div class="form-group">
-                <label for="productName">Product Name</label>
-                <input type="text" id="productName" class="product-input" required>
-            </div>
-            <div class="form-group">
-                <label for="productCostPrice">Cost Price</label>
-                <input type="number" id="productCostPrice" class="product-input" required>
-            </div>
-            <div class="form-group">
-                <label for="productSalePrice">Sale Price</label>
-                <input type="number" id="productSalePrice" class="product-input" required>
-            </div>
-            <div class="form-group">
-                <label for="productSerialNumber">Serial Number</label>
-                <input type="text" id="productSerialNumber" class="product-input" required>
-            </div>
-            <div class="form-group">
-                <label for="productCategory">Category</label>
-                <select id="productCategory" class="product-input" required></select>
-            </div>
-            <div class="form-group">
-                <label for="productQuantity">Quantity</label>
-                <input type="number" id="productQuantity" class="product-input" required>
-            </div>
-            <div class="form-group">
-                <label for="units">Units</label>
-                <select id="units" class="product-input" required></select>
-            </div>
-            <div class="form-group">
-                <label for="productImage">Product Image URL</label>
-                <input type="text" id="productImage" class="product-input" required>
-            </div>
-            <button onclick="registerProduct()">Register Product</button>
-        </section>
+        <main class="product-layout">
+            <section class="product-card">
+                <div class="section-header-row">
+                    <div>
+                        <p class="label">Inventory</p>
+                        <h2>Register Product</h2>
+                    </div>
+                </div>
+
+                <form id="productForm" class="product-form">
+                    <div class="grid-two">
+                        <div class="field-group">
+                            <label for="productName">Product Name</label>
+                            <input type="text" id="productName" name="productName" placeholder="Enter product name" required>
+                        </div>
+
+                        <div class="field-group">
+                            <label for="productSerialNumber">Serial Number</label>
+                            <input type="text" id="productSerialNumber" name="productSerialNumber" placeholder="Enter serial number" required>
+                        </div>
+
+                        <div class="field-group">
+                            <label for="productCostPrice">Cost Price</label>
+                            <input type="number" id="productCostPrice" name="productCostPrice" placeholder="0" min="0" required>
+                        </div>
+
+                        <div class="field-group">
+                            <label for="productSalePrice">Sale Price</label>
+                            <input type="number" id="productSalePrice" name="productSalePrice" placeholder="0" min="0" required>
+                        </div>
+
+                        <div class="field-group">
+                            <label for="productCategory">Category</label>
+                            <select id="productCategory" name="productCategory" required></select>
+                        </div>
+
+                        <div class="field-group">
+                            <label for="units">Units</label>
+                            <select id="units" name="units" required></select>
+                        </div>
+
+                        <div class="field-group full-width">
+                            <label for="productQuantity">Quantity</label>
+                            <input type="number" id="productQuantity" name="productQuantity" placeholder="0" min="0" required>
+                        </div>
+
+                        <div class="field-group full-width">
+                            <label for="productImage">Product Image URL</label>
+                            <input type="text" id="productImage" name="productImage" placeholder="https://example.com/image.jpg" required>
+                        </div>
+                    </div>
+
+                    <button class="primary-btn" type="submit">Register Product</button>
+                </form>
+            </section>
+
+            <aside class="product-summary">
+                <div class="summary-card">
+                    <p class="label">Overview</p>
+                    <h3>Inventory status</h3>
+                    <ul>
+                        <li><span>Available categories</span><strong id="categoryCount">0</strong></li>
+                        <li><span>Units configured</span><strong id="unitCount">0</strong></li>
+                        <li><span>Ready for sale</span><strong>Live</strong></li>
+                    </ul>
+                </div>
+            </aside>
+        </main>
+    </div>
+
+    <div id="backdrop" class="backdrop hidden" aria-modal="true" role="dialog" aria-labelledby="backdropTitle">
+        <div class="backdrop-card">
+            <div class="backdrop-icon" id="backdropIcon">!</div>
+            <h3 id="backdropTitle">Notice</h3>
+            <p id="backdropMessage">Something went wrong.</p>
+            <button id="closeBackdropBtn" class="primary-btn" type="button">Close</button>
+        </div>
     </div>
 
     <script src="../static/products.js"></script>

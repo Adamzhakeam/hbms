@@ -5,169 +5,102 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Sales Reports</title>
     <link rel="stylesheet" href="../static/reports.css">
-    <!DOCTYPE html>
-    <!DOCTYPE html>
-    <html>
-    <head>
-        <title>Dashboard</title>
-        <style>
-            /* Inline CSS for header styling */
-            body, html {
-                margin: 0;
-                padding: 0;
-                font-family: Arial, sans-serif;
-            }
-            .header {
-                display: flex;
-                justify-content: space-between;
-                align-items: center;
-                padding: 10px 20px;
-                background-color: #4CAF50; /* Change as needed */
-                color: white;
-            }
-            .header h1 {
-                margin: 0;
-                font-size: 1.5em;
-            }
-            .header .buttons {
-                display: flex;
-                gap: 10px;
-            }
-            .header .buttons button {
-                padding: 5px 10px;
-                border: none;
-                background-color: #fff;
-                color: #4CAF50; /* Change as needed */
-                cursor: pointer;
-                font-size: 1em;
-            }
-            .header .buttons button:hover {
-                background-color: #ddd;
-            }
-            .header .user-info {
-                font-size: 1em;
-            }
-            @media (max-width: 600px) {
-                .header h1 {
-                    font-size: 1.2em;
-                }
-                .header .buttons button {
-                    padding: 5px 8px;
-                    font-size: 0.9em;
-                }
-                .header .user-info {
-                    font-size: 0.9em;
-                }
-                .Welcome{
-                  font-size: 1px;
-                }
-            }
-        </style>
-    </head>
-    <body class="heading">
-        <div class="header">
-            <h1 id="greeting"></h1>
-            <div class="user-info" id="user-info"></div>
-            <div class="buttons">
-                <button onclick="goHome()">Home</button>
-                <button id="logout">Logout</button>
-            </div>
-        </div>
-    
-         <p class="Welcome">Welcome, <span id="userName"></span></p>
-        <p class="Welcome">Your role: <span id="mainRole"></span></p> 
-    
-        <script>
-            // Function to fetch user data
-            async function fetchuserData() {
-                let token = localStorage.getItem('token');
-                
-                if (!token) {
-                    alert('user not authenticated');
-                    window.location.href = '/templates/index.html';
-                    return;
-                }
-    
-                try {
-                    let response = await fetch('http://127.0.0.1:5000/profile', {
-                        method: 'POST',
-                        headers: {
-                            'Authorization': `Bearer ${token}`
-                        }
-                    });
-    
-                    let result = await response.json();
-                    if (result.status) {
-                        document.getElementById('userName').innerText = result.userName;
-                        document.getElementById('mainRole').innerText = result.role;
-    
-                        // Set the greeting and user info in the header
-                        const greetingElement = document.getElementById('greeting');
-                        const userInfoElement = document.getElementById('user-info');
-                        const currentHour = new Date().getHours();
-                        let greeting;
-    
-                        if (currentHour < 12) {
-                            greeting = "Good Morning";
-                        } else if (currentHour < 18) {
-                            greeting = "Good Afternoon";
-                        } else {
-                            greeting = "Good Evening";
-                        }
-    
-                        greetingElement.textContent = `${greeting},`;
-                        userInfoElement.textContent = `Logged in as: ${result.userName}`;
-                    } else {
-                        alert(result.log);
-                        window.location.href = '/templates/index.html';
-                    }
-                } catch (error) {
-                    console.error('Error:', error);
-                    alert('Failed to fetch user data');
-                    window.location.href = '/templates/index.html';
-                }
-            }
-    
-            // Fetch user data on page load
-            window.onload = fetchuserData;
-    
-            // Home button function
-            function goHome() {
-                window.location.href = '/templates/usersDashboard.html'; // Adjust URL as needed
-            }
-    
-            // Logout function
-            document.getElementById('logout').onclick = function() {
-                localStorage.removeItem('token');  // Clear the token from local storage
-                window.location.href = '/templates/index.html';  // Redirect to the login page
-            };
-        </script>
-    </body>
-    </html>
-    
 </head>
 <body>
-    <div class="container">
-        <h1>Generate Sales Reports</h1>
-        <button id="fetchAllSalesBtn">Fetch All Sales</button>
-        <button id="fetchSpecificDateBtn">Fetch Sales by Date</button>
-        <button id="fetchSalesFromToBtn">Fetch Sales from Date to Date</button>
+    <div class="reports-shell">
+        <header class="topbar">
+            <div>
+                <p class="eyebrow">Insights</p>
+                <h1 id="greeting">Good day</h1>
+            </div>
 
-        <select id="dateRangeDropdown">
-            <option value="">Select Date Range</option>
-            <option value="today">Today</option>
-            <option value="thisWeek">This Week</option>
-            <option value="thisMonth">This Month</option>
-        </select>
+            <div class="topbar-actions">
+                <div class="user-pill" id="user-info">Logged in</div>
+                <button class="secondary-btn" type="button" onclick="goHome()">Home</button>
+                <button class="danger-btn" id="logoutBtn" type="button">Logout</button>
+            </div>
+        </header>
 
-        <div id="dateInputs" style="display: none;">
-            <input type="date" id="startDate" />
-            <input type="date" id="endDate" />
+        <main class="content-panel">
+            <section class="toolbar-panel">
+                <div class="toolbar-header">
+                    <div>
+                        <p class="label">Reports</p>
+                        <h2>Generate Sales Reports</h2>
+                    </div>
+                    <button id="generateCSVBtn" class="primary-btn" type="button">Generate CSV Report</button>
+                </div>
+
+                <div class="action-row">
+                    <button id="fetchAllSalesBtn" class="secondary-btn" type="button">All Sales</button>
+                    <button id="fetchSpecificDateBtn" class="secondary-btn" type="button">Specific Date</button>
+                    <button id="fetchSalesFromToBtn" class="secondary-btn" type="button">Date Range</button>
+                </div>
+
+                <div class="filter-row">
+                    <label for="dateRangeDropdown" class="select-label">Quick range</label>
+                    <select id="dateRangeDropdown">
+                        <option value="">Select Date Range</option>
+                        <option value="today">Today</option>
+                        <option value="thisWeek">This Week</option>
+                        <option value="thisMonth">This Month</option>
+                    </select>
+                </div>
+            </section>
+
+            <section class="card result-card">
+                <div class="card-header">
+                    <div>
+                        <p class="label">Output</p>
+                        <h3>Report preview</h3>
+                    </div>
+                </div>
+
+                <div id="reportResult" class="report-output empty-state">No sales data generated yet.</div>
+            </section>
+        </main>
+    </div>
+
+    <div id="dateBackdrop" class="backdrop hidden" aria-modal="true" role="dialog" aria-labelledby="dateModalTitle">
+        <div class="date-backdrop-card">
+            <div class="date-modal-header">
+                <h3 id="dateModalTitle">Select a date</h3>
+                <button type="button" class="close-modal-btn" id="closeDateModalBtn" aria-label="Close date picker">×</button>
+            </div>
+
+            <div class="date-field-group">
+                <div class="field" id="specificDateField">
+                    <label for="specificSaleDate">Sale date</label>
+                    <input id="specificSaleDate" type="date">
+                </div>
+
+                <div class="date-range-fields hidden" id="dateRangeFields">
+                    <div class="field">
+                        <label for="startDate">From</label>
+                        <input id="startDate" type="date">
+                    </div>
+
+                    <div class="field">
+                        <label for="endDate">To</label>
+                        <input id="endDate" type="date">
+                    </div>
+                </div>
+            </div>
+
+            <div class="date-modal-actions">
+                <button type="button" class="secondary-btn" id="cancelDateModalBtn">Cancel</button>
+                <button type="button" class="primary-btn" id="applyDateFilterBtn">Apply</button>
+            </div>
         </div>
+    </div>
 
-        <button id="generateCSVBtn">Generate CSV Report</button>
-
-        <div id="reportResult"></div>
+    <div id="backdrop" class="backdrop hidden" aria-modal="true" role="dialog" aria-labelledby="backdropTitle">
+        <div class="backdrop-card">
+            <div class="backdrop-icon" id="backdropIcon">!</div>
+            <h3 id="backdropTitle">Notice</h3>
+            <p id="backdropMessage">Something went wrong.</p>
+            <button id="closeBackdropBtn" class="primary-btn" type="button">Close</button>
+        </div>
     </div>
 
     <script src="../static/reports.js"></script>

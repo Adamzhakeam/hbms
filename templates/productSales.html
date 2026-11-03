@@ -1,49 +1,98 @@
 <!DOCTYPE html>
 <html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Product Sales</title>
-    <link rel="stylesheet" href="../static/productSales.css">
-</head>
-<body>
-    <!-- Header -->
-    <div class="header">
-        <h1>Product Sales Management</h1>
-        <div class="user-info">
-            <span id="userName"></span>
+    <link rel="stylesheet" href="../static/productSales.css" />
+  </head>
+  <body>
+    <div class="sales-shell">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">Reports</p>
+          <h1>Product sales management</h1>
+        </div>
+
+        <div class="topbar-actions">
+          <div class="user-pill">
+            <span id="userName">Loading...</span>
             <span id="mainRole"></span>
+          </div>
+          <button class="secondary-btn" type="button" onclick="goHome()">Home</button>
+          <button class="danger-btn" type="button" id="logout">Logout</button>
         </div>
-        <div class="buttons">
-            <button onclick="goHome()">Home</button>
-            <button id="logout">Logout</button>
-        </div>
+      </header>
+
+      <main class="content-panel">
+        <section class="toolbar-panel">
+          <div class="toolbar-header">
+            <div>
+              <p class="label">Overview</p>
+              <h2>Product sales data</h2>
+            </div>
+          </div>
+
+          <div class="filter-grid">
+            <div class="filter-box">
+              <label>Specific date</label>
+              <div class="inline-control">
+                <input type="date" id="specificDate" />
+                <button id="fetchSpecificProductSalesBtn" class="secondary-btn" type="button">Fetch date</button>
+              </div>
+            </div>
+
+            <div class="filter-box wide">
+              <label>Date range</label>
+              <div class="inline-control range-control">
+                <input type="date" id="dateFrom" placeholder="From" />
+                <input type="date" id="dateTo" placeholder="To" />
+                <button id="fetchProductSalesFromToBtn" class="secondary-btn" type="button">Fetch range</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="card table-card">
+          <div class="card-header">
+            <div>
+              <p class="label">Transactions</p>
+              <h3>Sales records</h3>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table id="salesTable">
+              <thead>
+                <tr>
+                  <th>Sale ID</th>
+                  <th>Product Name</th>
+                  <th>Unit Price</th>
+                  <th>Quantity</th>
+                  <th>Units</th>
+                  <th>Total</th>
+                </tr>
+              </thead>
+              <tbody id="salesTableBody">
+                <tr>
+                  <td colspan="6" class="empty-state">Loading sales...</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </main>
     </div>
 
-    <!-- Main Content -->
-    <div class="container">
-        <h1>Product Sales Data</h1>
-        <div class="buttons">
-            <button id="fetchSpecificProductSalesBtn">Fetch Product Sales on Specific Date</button>
-            <button id="fetchProductSalesFromToBtn">Fetch Product Sales From-To</button>
-        </div>
-        <table id="salesTable">
-            <thead>
-                <tr>
-                    <th>Sale ID</th>
-                    <th>Product Name</th>
-                    <th>Unit Price</th>
-                    <th>Quantity</th>
-                    <th>Units</th>
-                    <th>Total</th>
-                </tr>
-            </thead>
-            <tbody id="salesTableBody">
-                <!-- Sales data will be inserted here -->
-            </tbody>
-        </table>
+    <div id="backdrop" class="backdrop hidden" aria-modal="true" role="dialog" aria-labelledby="backdropTitle">
+      <div class="backdrop-card">
+        <div class="backdrop-icon" id="backdropIcon">!</div>
+        <h3 id="backdropTitle">Notice</h3>
+        <p id="backdropMessage">Something went wrong.</p>
+        <button id="closeBackdropBtn" class="primary-btn" type="button">Close</button>
+      </div>
     </div>
 
     <script src="../static/productSales.js"></script>
-</body>
+  </body>
 </html>

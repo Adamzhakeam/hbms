@@ -1,64 +1,136 @@
 <!DOCTYPE html>
 <html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Generate Invoice</title>
-    <link rel="stylesheet" href="../static/generateInvoice.css">
-    <!-- Select2 CSS -->
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/select2/4.0.13/css/select2.min.css" rel="stylesheet">
-</head>
-<body>
-    <div class="header">
-        <h2>Invoice Generator</h2>
-        <div id="userInfo">
-            <span id="userName"></span>
+    <link rel="stylesheet" href="../static/generateInvoice.css" />
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/select2/4.0.13/css/select2.min.css" rel="stylesheet" />
+  </head>
+  <body>
+    <div class="invoice-shell">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">Sales</p>
+          <h1>Invoice generator</h1>
+        </div>
+
+        <div class="topbar-actions">
+          <div class="user-pill" id="userInfo">
+            <span id="userName">Loading...</span>
             <span id="userRole"></span>
+          </div>
+          <button class="secondary-btn" type="button" onclick="window.location.href='usersDashboard.html'">Home</button>
+          <button class="danger-btn" type="button" id="logoutBtn">Logout</button>
         </div>
-    </div>
+      </header>
 
-    <div class="container">
-        <h2>Generate Invoice</h2>
-        <!-- Customer Selection -->
-        <label for="customer">Customer:</label>
-        <select id="customer" class="searchable-dropdown">
-            <option value="">Select Customer or Add New</option>
-        </select>
-        <div id="manualCustomer">
-            <input type="text" id="customerName" placeholder="Enter Customer Name">
-            <input type="text" id="customerPhone" placeholder="Enter Customer Phone">
-        </div>
-        <!-- Product Selection -->
-        <label for="product">Products:</label>
-        <select id="product" class="searchable-dropdown">
-            <option value="">Select Product</option>
-        </select>
-        <label for="quantity">Quantity:</label>
-        <input type="number" id="quantity" min="1" value="1">
-        <button onclick="addProduct()">Add Product</button>
-        <table id="invoiceTable">
-            <thead>
+      <main class="content-grid">
+        <section class="card form-card">
+          <div class="card-header">
+            <div>
+              <p class="label">Create</p>
+              <h2>Generate invoice</h2>
+            </div>
+          </div>
+
+          <div class="field-group">
+            <label for="customer">Customer</label>
+            <select id="customer" class="searchable-dropdown">
+              <option value="">Select customer or add new</option>
+            </select>
+          </div>
+
+          <div id="manualCustomer" class="manual-customer hidden">
+            <div class="field-group">
+              <label for="customerName">Customer name</label>
+              <input type="text" id="customerName" placeholder="Enter customer name" />
+            </div>
+
+            <div class="field-group">
+              <label for="customerPhone">Customer phone</label>
+              <input type="text" id="customerPhone" placeholder="Enter customer phone" />
+            </div>
+          </div>
+
+          <div class="field-group">
+            <label for="product">Product</label>
+            <select id="product" class="searchable-dropdown">
+              <option value="">Select product</option>
+            </select>
+          </div>
+
+          <div class="field-row">
+            <div class="field-group">
+              <label for="quantity">Quantity</label>
+              <input type="number" id="quantity" min="1" value="1" />
+            </div>
+
+            <button class="primary-btn add-btn" type="button" onclick="addProduct()">Add product</button>
+          </div>
+
+          <div class="table-wrap">
+            <table id="invoiceTable">
+              <thead>
                 <tr>
-                    <th>Product</th>
-                    <th>Quantity</th>
-                    <th>Price</th>
-                    <th>Total</th>
-                    <th>Action</th>
+                  <th>Product</th>
+                  <th>Quantity</th>
+                  <th>Price</th>
+                  <th>Total</th>
+                  <th>Action</th>
                 </tr>
-            </thead>
-            <tbody></tbody>
-        </table>
-        <h3>Total Amount: <span id="totalAmount">0</span></h3>
-        <button onclick="generateInvoice()">Generate Invoice</button>
+              </thead>
+              <tbody>
+                <tr>
+                  <td colspan="5" class="empty-state">No products added yet.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <aside class="card summary-card">
+          <div class="card-header">
+            <div>
+              <p class="label">Summary</p>
+              <h3>Invoice overview</h3>
+            </div>
+          </div>
+
+          <div class="summary-list">
+            <div class="summary-item">
+              <span>Selected customer</span>
+              <strong id="summaryCustomer">None</strong>
+            </div>
+
+            <div class="summary-item">
+              <span>Items</span>
+              <strong id="summaryItems">0</strong>
+            </div>
+
+            <div class="summary-item total-item">
+              <span>Total amount</span>
+              <strong id="totalAmount">UGX 0.00</strong>
+            </div>
+          </div>
+
+          <button class="primary-btn generate-btn" type="button" onclick="generateInvoice()">Generate invoice</button>
+        </aside>
+      </main>
     </div>
 
-    <!-- Load jQuery first -->
+    <div id="backdrop" class="backdrop hidden" aria-modal="true" role="dialog" aria-labelledby="backdropTitle">
+      <div class="backdrop-card">
+        <div class="backdrop-icon" id="backdropIcon">!</div>
+        <h3 id="backdropTitle">Notice</h3>
+        <p id="backdropMessage">Something went wrong.</p>
+        <button id="closeBackdropBtn" class="primary-btn" type="button">Close</button>
+      </div>
+    </div>
+
     <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
-    <!-- Then load Select2 -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/select2/4.0.13/js/select2.min.js"></script>
-    <!-- Load XLSX library -->
     <script src="../static/xlsx.full.min.js"></script>
-    <!-- Your custom JS -->
     <script src="../static/generateInvoice.js"></script>
-</body>
+  </body>
 </html>

@@ -1,28 +1,15 @@
 document.addEventListener("DOMContentLoaded", () => {
-  // Retrieve the token from localStorage
   const token = localStorage.getItem('token');
   if (!token) {
-    alert("You are not authenticated. Please log in.");
-    window.location.href = "../templates/index.html"; // Redirect to login page if no token is found
+    showNotice("Authentication required", "You are not authenticated. Please log in.", "error");
+    setTimeout(() => {
+      window.location.href = "../templates/index.html";
+    }, 1200);
     return;
   }
 
-  // Header Buttons
   const homeButton = document.getElementById("homeButton");
   const logoutButton = document.getElementById("logoutButton");
-
-  // Home Button: Redirect to usersDashboard.html
-  homeButton.addEventListener("click", () => {
-    window.location.href = "../templates/usersDashboard.html";
-  });
-
-  // Logout Button: Clear token and redirect to index.html
-  logoutButton.addEventListener("click", () => {
-    localStorage.removeItem('token'); // Clear the token
-    window.location.href = "../templates/index.html"; // Redirect to login page
-  });
-
-  // Elements
   const productSearch = document.getElementById("productSearch");
   const productDropdown = document.getElementById("productDropdown");
   const quantityInput = document.getElementById("quantity");
@@ -32,81 +19,64 @@ document.addEventListener("DOMContentLoaded", () => {
   const salesForm = document.getElementById("salesForm");
   const soldToDropdown = document.getElementById("soldTo");
   const amountPaidInput = document.getElementById("amountPaid");
+  const backdrop = document.getElementById("backdrop");
+  const backdropTitle = document.getElementById("backdropTitle");
+  const backdropMessage = document.getElementById("backdropMessage");
+  const backdropIcon = document.getElementById("backdropIcon");
+  const closeBackdropBtn = document.getElementById("closeBackdropBtn");
 
-  let products = []; // Store fetched products
-  let selectedProducts = []; // Store selected products for the sale
+  function showNotice(title, message, type = 'error') {
+    backdropTitle.textContent = title;
+    backdropMessage.textContent = message;
+    backdrop.classList.remove('hidden');
 
-  // Fetch customers from backend
-  fetch("http://127.0.0.1:5000/fetchAllCustomers", {
-    method: "POST",
-    headers: { 
-      "Content-Type": "application/json",
-      "Authorization": `Bearer ${token}` // Include the token in the headers
-    },
-    body: JSON.stringify({}),
-  })
-    .then(response => {
-      if (response.status === 401) {
-        // Token is invalid or expired, redirect to login
-        alert("Your session has expired. Please log in again.");
-        window.location.href = "../templates/index.html";
-        return;
-      }
-      return response.json();
-    })
-    .then(data => {
-      if (data.status) {
-        const customers = data.log;
-        populateCustomerDropdown(customers);
-      } else {
-        alert("Error fetching customers: " + data.log);
-      }
-    })
-    .catch(error => console.error("Error:", error));
+    if (type === 'success') {
+      backdropIcon.textContent = '✓';
+      backdropIcon.style.background = 'rgba(16, 185, 129, 0.12)';
+      backdropIcon.style.color = '#10b981';
+    } else {
+      backdropIcon.textContent = '!';
+      backdropIcon.style.background = 'rgba(239, 68, 68, 0.12)';
+      backdropIcon.style.color = '#ef4444';
+    }
+  }
 
-  // Populate customer dropdown
+  function hideNotice() {
+    backdrop.classList.add('hidden');
+  }
+
+  closeBackdropBtn.addEventListener('click', hideNotice);
+  backdrop.addEventListener('click', (event) => {
+    if (event.target === backdrop) {
+      hideNotice();
+    }
+  });
+
+  homeButton.addEventListener("click", () => {
+    window.location.href = "../templates/usersDashboard.html";
+  });
+
+  logoutButton.addEventListener("click", () => {
+    localStorage.removeItem('token');
+    window.location.href = "../templates/index.html";
+  });
+
+  let products = [];
+  let selectedProducts = [];
+
   function populateCustomerDropdown(customers) {
     soldToDropdown.innerHTML = '<option value="" disabled selected>Select a customer</option>';
     customers.forEach(customer => {
       const option = document.createElement("option");
-      option.value = customer.customerId; // Use customerId as the value
-      option.textContent = `${customer.customerName} - ${customer.customerPhoneNumber}`; // Display name and phone number
+      option.value = customer.customerId;
+      option.textContent = `${customer.customerName} - ${customer.customerPhoneNumber}`;
       soldToDropdown.appendChild(option);
     });
   }
 
-  // Fetch products from backend
-  fetch("http://127.0.0.1:5000/fetchAllProducts", {
-    method: "POST",
-    headers: { 
-      "Content-Type": "application/json",
-      "Authorization": `Bearer ${token}` // Include the token in the headers
-    },
-    body: JSON.stringify({}),
-  })
-    .then(response => {
-      if (response.status === 401) {
-        // Token is invalid or expired, redirect to login
-        alert("Your session has expired. Please log in again.");
-        window.location.href = "../templates/index.html";
-        return;
-      }
-      return response.json();
-    })
-    .then(data => {
-      if (data.status) {
-        products = data.log;
-        populateProductDropdown(products);
-      } else {
-        alert("Error fetching products: " + data.log);
-      }
-    })
-    .catch(error => console.error("Error:", error));
-
-  // Populate product dropdown
-  function populateProductDropdown(products) {
+  function populateProductDropdown(productList) {
     productDropdown.innerHTML = '<option value="">Select a product</option>';
-    products.forEach(product => {
+    productList.forEach(product => {
       const option = document.createElement("option");
       option.value = product.productId;
       option.textContent = `${product.productName} - ${formatNumber(product.productSalePrice)} - ${product.productCategory}`;
@@ -114,7 +84,71 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  // Filter products based on search input
+  function fetchCustomers() {
+    fetch("http://127.0.0.1:5000/fetchAllCustomers", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${token}`
+      },
+      body: JSON.stringify({}),
+    })
+      .then(response => {
+        if (response.status === 401) {
+          showNotice("Session expired", "Your session has expired. Please log in again.", "error");
+          setTimeout(() => {
+            window.location.href = "../templates/index.html";
+          }, 1200);
+          return;
+        }
+        return response.json();
+      })
+      .then(data => {
+        if (data && data.status) {
+          populateCustomerDropdown(data.log);
+        } else {
+          showNotice("Customer load failed", data ? data.log : 'Unable to load customers.', 'error');
+        }
+      })
+      .catch(error => {
+        console.error("Error:", error);
+        showNotice("Customer load failed", "Unable to load customers.", "error");
+      });
+  }
+
+  function fetchProducts() {
+    fetch("http://127.0.0.1:5000/fetchAllProducts", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${token}`
+      },
+      body: JSON.stringify({}),
+    })
+      .then(response => {
+        if (response.status === 401) {
+          showNotice("Session expired", "Your session has expired. Please log in again.", "error");
+          setTimeout(() => {
+            window.location.href = "../templates/index.html";
+          }, 1200);
+          return;
+        }
+        return response.json();
+      })
+      .then(data => {
+        if (data && data.status) {
+          products = data.log;
+          populateProductDropdown(products);
+        } else {
+          showNotice("Product load failed", data ? data.log : 'Unable to load products.', 'error');
+        }
+      })
+      .catch(error => {
+        console.error("Error:", error);
+        showNotice("Product load failed", "Unable to load products.", "error");
+      });
+  }
+
   productSearch.addEventListener("input", () => {
     const searchTerm = productSearch.value.toLowerCase();
     const filteredProducts = products.filter(product =>
@@ -123,27 +157,24 @@ document.addEventListener("DOMContentLoaded", () => {
     populateProductDropdown(filteredProducts);
   });
 
-  // Populate quantity field based on selected product
   productDropdown.addEventListener("change", () => {
     const selectedProductId = productDropdown.value;
     const selectedProduct = products.find(product => product.productId === selectedProductId);
-
     quantityInput.value = selectedProduct ? selectedProduct.productQuantity : "";
   });
 
-  // Add product to the selected products table
   addProductButton.addEventListener("click", () => {
     const selectedProductId = productDropdown.value;
     const selectedProduct = products.find(product => product.productId === selectedProductId);
     const quantity = parseInt(quantityInput.value, 10);
 
     if (!selectedProduct || isNaN(quantity) || quantity <= 0) {
-      alert("Please select a valid product and quantity.");
+      showNotice("Invalid product", "Please select a valid product and quantity.", "error");
       return;
     }
 
     if (quantity > selectedProduct.productQuantity) {
-      alert("You cannot select more than the available quantity.");
+      showNotice("Quantity exceeded", "You cannot select more than the available quantity.", "error");
       return;
     }
 
@@ -155,9 +186,14 @@ document.addEventListener("DOMContentLoaded", () => {
     quantityInput.value = "";
   });
 
-  // Update the selected products table
   function updateSelectedProductsTable() {
     selectedProductsTable.innerHTML = "";
+
+    if (selectedProducts.length === 0) {
+      selectedProductsTable.innerHTML = '<tr><td colspan="5" class="empty-state">No products selected yet.</td></tr>';
+      return;
+    }
+
     selectedProducts.forEach((product, index) => {
       const row = document.createElement("tr");
       row.innerHTML = `
@@ -165,165 +201,170 @@ document.addEventListener("DOMContentLoaded", () => {
         <td>${formatNumber(product.productSalePrice)}</td>
         <td>${product.quantity}</td>
         <td>${formatNumber(product.total)}</td>
-        <td><button type="button" class="remove" data-index="${index}">Remove</button></td>
+        <td><button type="button" class="remove-btn" data-index="${index}">Remove</button></td>
       `;
       selectedProductsTable.appendChild(row);
     });
 
-    // Add event listeners for remove buttons
-    document.querySelectorAll(".remove").forEach(button => {
+    document.querySelectorAll(".remove-btn").forEach(button => {
       button.addEventListener("click", removeProduct);
     });
   }
 
-  // Remove product from selected products table
   function removeProduct(event) {
-    const index = event.target.getAttribute("data-index");
+    const index = Number(event.target.getAttribute("data-index"));
     selectedProducts.splice(index, 1);
     updateSelectedProductsTable();
     updateGrandTotal();
   }
 
-  // Update the grand total
   function updateGrandTotal() {
     const grandTotal = selectedProducts.reduce((total, product) => total + product.total, 0);
-    grandTotalElement.textContent = formatNumber(grandTotal);
+    grandTotalElement.textContent = `UGX ${formatNumber(grandTotal)}`;
   }
 
-  // Format numbers with commas
   function formatNumber(number) {
-    return number.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return Number(number || 0).toLocaleString("en-US", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    });
   }
 
-  // Handle form submission
   salesForm.addEventListener("submit", event => {
     event.preventDefault();
-    const soldTo = soldToDropdown.value; // Get the selected customerId
-    const amountPaid = parseFloat(amountPaidInput.value.replace(/,/g, '')); // Remove commas before parsing
+    const soldTo = soldToDropdown.value;
+    const rawAmountPaid = String(amountPaidInput.value || '').replace(/,/g, '').trim();
+    const amountPaid = Number(rawAmountPaid);
     const paymentType = document.getElementById("paymentType").value;
     const paymentStatus = document.getElementById("paymentStatus").value;
-    const grandTotal = parseFloat(grandTotalElement.textContent.replace(/,/g, '')); // Remove commas before parsing
+    const grandTotal = parseFloat(String(grandTotalElement.textContent).replace(/[^\d.-]/g, '')) || 0;
+
+    if (!soldTo) {
+      showNotice("Customer required", "Please select a customer before submitting the sale.", "error");
+      return;
+    }
+
+    if (selectedProducts.length === 0) {
+      showNotice("No products selected", "Please add at least one product before submitting the sale.", "error");
+      return;
+    }
 
     if (isNaN(amountPaid)) {
-      alert("Please enter a valid amount paid.");
+      showNotice("Amount required", "Please enter a valid amount paid.", "error");
       return;
     }
 
     if (amountPaid < grandTotal && paymentStatus === "cleared") {
-      alert("Amount paid is less than the grand total. Please adjust the payment status or amount.");
+      showNotice("Payment mismatch", "Amount paid is less than the grand total for a cleared payment.", "error");
       return;
     }
 
-    // Calculate change if amount paid is more than grand total
     const change = amountPaid > grandTotal ? (amountPaid - grandTotal).toFixed(2) : 0;
 
-    // Ensure the grandTotal is always pushed in the payload, even if amountPaid is greater
     const salePayload = {
-      grandTotal: grandTotal, // Always use the grandTotal, not the amountPaid
+      grandTotal: grandTotal,
       numberOfItemsSold: selectedProducts.length,
-      soldBy: "brownthighs", // Replace with actual data
-      soldTo: soldTo, // Use customerId here
+      soldBy: "brownthighs",
+      soldTo: soldTo,
       paymentType: paymentType,
       paymentStatus: paymentStatus,
-      amountPaid: amountPaid, // Include the amountPaid in the payload
-      others: { userName: "nakanjako" }, // Replace with actual data
+      amountPaid: amountPaid,
+      others: { userName: "nakanjako" }
     };
 
     fetch("http://127.0.0.1:5000/addSale", {
       method: "POST",
-      headers: { 
+      headers: {
         "Content-Type": "application/json",
-        "Authorization": `Bearer ${token}` // Include the token in the headers
+        "Authorization": `Bearer ${token}`
       },
       body: JSON.stringify(salePayload),
     })
       .then(response => {
         if (response.status === 401) {
-          // Token is invalid or expired, redirect to login
-          alert("Your session has expired. Please log in again.");
-          window.location.href = "../templates/index.html";
+          showNotice("Session expired", "Your session has expired. Please log in again.", "error");
+          setTimeout(() => {
+            window.location.href = "../templates/index.html";
+          }, 1200);
           return;
         }
         return response.json();
       })
       .then(data => {
-        if (data.status) {
-          alert("Sale added successfully!");
+        if (data && data.status) {
           const saleId = data.saleId;
-
-          // Add individual product sales
           const productSalesPayload = selectedProducts.map(product => ({
             saleId: saleId,
             productId: product.productId,
             unitPrice: product.productSalePrice,
-            units:product.units,
+            units: product.units || product.productUnit || 'units',
             productQuantity: product.quantity,
             total: product.total,
-            others: { name: "thickthighs" }, // Replace with actual data
+            others: { name: "thickthighs" }
           }));
 
           return fetch("http://127.0.0.1:5000/addSingleProductSale", {
             method: "POST",
-            headers: { 
+            headers: {
               "Content-Type": "application/json",
-              "Authorization": `Bearer ${token}` // Include the token in the headers
+              "Authorization": `Bearer ${token}`
             },
             body: JSON.stringify(productSalesPayload),
           });
-        } else {
-          throw new Error("Error adding sale: " + data.log);
         }
+
+        throw new Error(data ? data.log : 'Unable to save sale.');
       })
       .then(response => {
         if (response.status === 401) {
-          // Token is invalid or expired, redirect to login
-          alert("Your session has expired. Please log in again.");
-          window.location.href = "../templates/index.html";
+          showNotice("Session expired", "Your session has expired. Please log in again.", "error");
+          setTimeout(() => {
+            window.location.href = "../templates/index.html";
+          }, 1200);
           return;
         }
         return response.json();
       })
       .then(data => {
-        if (data.status) {
-          alert("Products added successfully!");
-          // Generate and display receipt
+        if (data && data.status) {
+          showNotice("Sale added", "The sale was recorded successfully.", "success");
           generateReceipt(grandTotal, amountPaid, change);
-          // Clear the form and selected products after successful submission
           selectedProducts = [];
           updateSelectedProductsTable();
           updateGrandTotal();
           salesForm.reset();
         } else {
-          alert("Error adding products: " + data.log);
+          showNotice("Save failed", data ? data.log : 'Unable to save sale items.', 'error');
         }
       })
-      .catch(error => alert(error.message));
+      .catch(error => {
+        console.error(error);
+        showNotice("Save failed", error.message || 'An error occurred while saving the sale.', 'error');
+      });
   });
 
-  // Generate and display receipt
   function generateReceipt(grandTotal, amountPaid, change) {
     const receiptContent = `
       <h2>Receipt</h2>
-      <p><strong>Grand Total:</strong> ${formatNumber(grandTotal)}</p>
-      <p><strong>Amount Paid:</strong> ${formatNumber(amountPaid)}</p>
-      ${change > 0 ? `<p><strong>Change:</strong> ${formatNumber(change)}</p>` : ''}
+      <p><strong>Grand Total:</strong> UGX ${formatNumber(grandTotal)}</p>
+      <p><strong>Amount Paid:</strong> UGX ${formatNumber(amountPaid)}</p>
+      ${Number(change) > 0 ? `<p><strong>Change:</strong> UGX ${formatNumber(change)}</p>` : ''}
       <h3>Products Sold:</h3>
       <ul>
         ${selectedProducts.map(product => `
-          <li>${product.productName} - ${product.quantity} x ${formatNumber(product.productSalePrice)} = ${formatNumber(product.total)}</li>
+          <li>${product.productName} - ${product.quantity} x UGX ${formatNumber(product.productSalePrice)} = UGX ${formatNumber(product.total)}</li>
         `).join('')}
       </ul>
     `;
 
-    // Display receipt in a modal or new window
-    const receiptWindow = window.open("", "Receipt", "width=600,height=400");
+    const receiptWindow = window.open('', 'Receipt', 'width=600,height=420');
     receiptWindow.document.write(`
       <html>
         <head>
           <title>Receipt</title>
           <style>
             body { font-family: Arial, sans-serif; padding: 20px; }
-            h2 { color: #4CAF50; }
+            h2 { color: #4f46e5; }
             ul { list-style-type: none; padding: 0; }
             li { margin-bottom: 10px; }
           </style>
@@ -337,11 +378,17 @@ document.addEventListener("DOMContentLoaded", () => {
     receiptWindow.document.close();
   }
 
-  // Add commas to input fields for better readability
   amountPaidInput.addEventListener("input", () => {
-    const value = amountPaidInput.value.replace(/,/g, '');
-    if (!isNaN(value)) {
-      amountPaidInput.value = formatNumber(parseFloat(value));
-    }
+    const value = amountPaidInput.value.replace(/[^\d.]/g, '');
+    const [whole, decimal] = value.split('.');
+    const sanitized = decimal !== undefined
+      ? `${whole || ''}.${decimal.slice(0, 2)}`
+      : whole || '';
+    amountPaidInput.value = sanitized;
   });
+
+  fetchCustomers();
+  fetchProducts();
+  updateSelectedProductsTable();
+  updateGrandTotal();
 });

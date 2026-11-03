@@ -1,83 +1,152 @@
 <!DOCTYPE html>
 <html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Product Management</title>
-    <link rel="stylesheet" href="../static/productDetails.css">
-</head>
-<body>
-    <div class="header">
-        <h1>Product Management</h1>
-        <div class="user-info">
-            <span id="userName"></span>
-            <span id="userRole"></span>
-        </div>
-        <div class="buttons">
-            <button onclick="goHome()">Home</button>
-            <button id="logout">Logout</button>
-        </div>
-    </div>
-
-    <div class="container">
-        <h1>Product Management</h1>
-        <input type="text" id="searchInput" placeholder="Search..." />
+    <link rel="stylesheet" href="../static/productDetails.css" />
+  </head>
+  <body>
+    <div class="product-shell">
+      <header class="topbar">
         <div>
-            <label>
-                <input type="radio" name="searchType" value="name" checked /> By Name
-            </label>
-            <label>
-                <input type="radio" name="searchType" value="serialNumber" /> By Serial Number
-            </label>
-            <label>
-                <input type="radio" name="searchType" value="category" /> By Category
-            </label>
-            <button onclick="fetchNextPage()">Next</button>
+          <p class="eyebrow">Inventory</p>
+          <h1>Product management</h1>
         </div>
-        <button onclick="searchProducts()">Search</button>
-        <button onclick="generatePurchaseOrder()">Generate Purchase Order</button>
-        <table id="productTable">
-            <thead>
+
+        <div class="topbar-actions">
+          <div class="user-pill">
+            <span id="userName">Loading...</span>
+            <span id="userRole"></span>
+          </div>
+          <button class="secondary-btn" type="button" onclick="goHome()">Home</button>
+          <button class="danger-btn" type="button" id="logout">Logout</button>
+        </div>
+      </header>
+
+      <main class="content-panel">
+        <section class="toolbar-panel">
+          <div class="toolbar-header">
+            <div>
+              <p class="label">Overview</p>
+              <h2>Products</h2>
+            </div>
+          </div>
+
+          <div class="search-panel">
+            <div class="field-group input-grow">
+              <label for="searchInput">Search</label>
+              <input type="text" id="searchInput" placeholder="Search products..." />
+            </div>
+
+            <div class="field-group radio-group">
+              <label>Search by</label>
+              <div class="radio-options">
+                <label><input type="radio" name="searchType" value="name" checked /> By name</label>
+                <label><input type="radio" name="searchType" value="serialNumber" /> By serial</label>
+                <label><input type="radio" name="searchType" value="category" /> By category</label>
+              </div>
+            </div>
+          </div>
+
+          <div class="action-row">
+            <button class="primary-btn" type="button" onclick="searchProducts()">Search</button>
+            <button class="secondary-btn" type="button" onclick="fetchNextPage()">Next page</button>
+            <button class="primary-btn accent" type="button" onclick="generatePurchaseOrder()">Generate purchase order</button>
+          </div>
+        </section>
+
+        <section class="card table-card">
+          <div class="card-header">
+            <div>
+              <p class="label">Catalog</p>
+              <h3>Available products</h3>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table id="productTable">
+              <thead>
                 <tr>
-                    <th>Product Name</th>
-                    <th>Serial Number</th>
-                    <th>Category</th>
-                    <th>Quantity</th>
-                    <th>Sale Price</th>
-                    <th>Action</th>
+                  <th>Product Name</th>
+                  <th>Serial Number</th>
+                  <th>Category</th>
+                  <th>Quantity</th>
+                  <th>Sale Price</th>
+                  <th>Action</th>
                 </tr>
-            </thead>
-            <tbody id="productTableBody">
-                <!-- Product rows will be dynamically added here -->
-            </tbody>
-        </table>
+              </thead>
+              <tbody id="productTableBody">
+                <tr>
+                  <td colspan="6" class="empty-state">Loading products...</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </main>
     </div>
 
-    <div id="editModal" class="modal">
-        <div class="modal-content">
-            <span class="close" onclick="closeModal()">&times;</span>
-            <h2>Edit Product</h2>
-            <form id="editForm">
-                <label for="editProductName">Product Name:</label>
-                <input type="text" id="editProductName" name="productName" required /><br /><br />
-                <label for="editProductSerialNumber">Serial Number:</label>
-                <input type="text" id="editProductSerialNumber" name="productSerialNumber" required /><br /><br />
-                <label for="editProductCategory">Category:</label>
-                <input type="text" id="editProductCategory" name="productCategory" required /><br /><br />
-                <label for="editProductCostPrice">Cost Price:</label>
-                <input type="text" id="editProductCostPrice" name="productCostPrice" required /><br /><br />
-                <label for="editProductSalePrice">Sale Price:</label>
-                <input type="text" id="editProductSalePrice" name="productSalePrice" required /><br /><br />
-                <label for="editProductQuantity">Quantity:</label>
-                <input type="number" id="editProductQuantity" name="productQuantity" required /><br /><br />
-                <label for="editUnits">Units:</label>
-                <input type="text" id="editUnits" name="units" required /><br /><br />
-                <button type="submit" onclick="updateProduct(event)">Update Product</button>
-            </form>
+    <div id="editModal" class="modal hidden" aria-modal="true" role="dialog" aria-labelledby="editModalTitle">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2 id="editModalTitle">Edit product</h2>
+          <button type="button" class="close-btn" onclick="closeModal()">&times;</button>
         </div>
+
+        <form id="editForm" class="edit-form">
+          <div class="field-grid">
+            <div class="field-group">
+              <label for="editProductName">Product name</label>
+              <input type="text" id="editProductName" name="productName" required />
+            </div>
+
+            <div class="field-group">
+              <label for="editProductSerialNumber">Serial number</label>
+              <input type="text" id="editProductSerialNumber" name="productSerialNumber" required />
+            </div>
+
+            <div class="field-group">
+              <label for="editProductCategory">Category</label>
+              <input type="text" id="editProductCategory" name="productCategory" required />
+            </div>
+
+            <div class="field-group">
+              <label for="editProductCostPrice">Cost price</label>
+              <input type="text" id="editProductCostPrice" name="productCostPrice" required />
+            </div>
+
+            <div class="field-group">
+              <label for="editProductSalePrice">Sale price</label>
+              <input type="text" id="editProductSalePrice" name="productSalePrice" required />
+            </div>
+
+            <div class="field-group">
+              <label for="editProductQuantity">Quantity</label>
+              <input type="number" id="editProductQuantity" name="productQuantity" required />
+            </div>
+
+            <div class="field-group full-width">
+              <label for="editUnits">Units</label>
+              <input type="text" id="editUnits" name="units" required />
+            </div>
+          </div>
+
+          <button type="submit" class="primary-btn submit-btn" onclick="updateProduct(event)">Update product</button>
+        </form>
+      </div>
     </div>
-    <!-- Load XLSX library -->
+
+    <div id="backdrop" class="backdrop hidden" aria-modal="true" role="dialog" aria-labelledby="backdropTitle">
+      <div class="backdrop-card">
+        <div class="backdrop-icon" id="backdropIcon">!</div>
+        <h3 id="backdropTitle">Notice</h3>
+        <p id="backdropMessage">Something went wrong.</p>
+        <button id="closeBackdropBtn" class="primary-btn" type="button">Close</button>
+      </div>
+    </div>
+
     <script src="../static/xlsx.full.min.js"></script>
     <script src="../static/productDetails.js"></script>
-</body>
+  </body>
 </html>

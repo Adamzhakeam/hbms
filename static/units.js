@@ -1,11 +1,42 @@
 document.addEventListener("DOMContentLoaded", () => {
   const createUnitForm = document.getElementById("createUnitForm");
   const unitsTableBody = document.getElementById("unitsTableBody");
+  const backdrop = document.getElementById("backdrop");
+  const backdropTitle = document.getElementById("backdropTitle");
+  const backdropMessage = document.getElementById("backdropMessage");
+  const backdropIcon = document.getElementById("backdropIcon");
+  const closeBackdropBtn = document.getElementById("closeBackdropBtn");
 
-  // Fetch user data on page load
+  function showBackdrop(title, message, type = "error") {
+      backdropTitle.textContent = title;
+      backdropMessage.textContent = message;
+      backdrop.classList.remove("hidden");
+
+      if (type === "success") {
+          backdropIcon.textContent = "✓";
+          backdropIcon.style.background = "rgba(16, 185, 129, 0.12)";
+          backdropIcon.style.color = "#10b981";
+      } else {
+          backdropIcon.textContent = "!";
+          backdropIcon.style.background = "rgba(239, 68, 68, 0.12)";
+          backdropIcon.style.color = "#ef4444";
+      }
+  }
+
+  function hideBackdrop() {
+      backdrop.classList.add("hidden");
+  }
+
+  closeBackdropBtn.addEventListener("click", hideBackdrop);
+  backdrop.addEventListener("click", (event) => {
+      if (event.target === backdrop) {
+          hideBackdrop();
+      }
+  });
+
   fetchUserData();
+  fetchAllUnits();
 
-  // Handle create unit form submission
   createUnitForm.addEventListener("submit", async (event) => {
       event.preventDefault();
       const formData = new FormData(createUnitForm);
@@ -27,17 +58,18 @@ document.addEventListener("DOMContentLoaded", () => {
 
           const data = await response.json();
           if (data.status) {
-              alert("Unit created successfully");
+              showBackdrop("Unit created", "The unit was added successfully.", "success");
+              createUnitForm.reset();
               fetchAllUnits();
           } else {
-              alert("Error creating unit: " + data.log);
+              showBackdrop("Creation failed", data.log || "Unable to create unit.", "error");
           }
       } catch (error) {
           console.error("Error creating unit:", error);
+          showBackdrop("Creation failed", "Unable to create unit right now.", "error");
       }
   });
 
-  // Fetch all units
   async function fetchAllUnits() {
       try {
           const response = await fetch("http://127.0.0.1:5000/fetchAllUnits", {
@@ -51,33 +83,40 @@ document.addEventListener("DOMContentLoaded", () => {
           if (data.status) {
               displayUnits(data.log);
           } else {
-              alert("Error fetching units: " + data.log);
+              showBackdrop("Load failed", data.log || "Unable to load units.", "error");
           }
       } catch (error) {
           console.error("Error fetching units:", error);
+          showBackdrop("Load failed", "Unable to fetch units at the moment.", "error");
       }
   }
 
-  // Display units in table
   function displayUnits(units) {
       unitsTableBody.innerHTML = "";
+
+      if (!Array.isArray(units) || units.length === 0) {
+          unitsTableBody.innerHTML = '<tr><td colspan="3" class="empty-state">No units found.</td></tr>';
+          return;
+      }
+
       units.forEach((unit) => {
           const row = document.createElement("tr");
           row.innerHTML = `
-              <td>${unit.unitId}</td>
-              <td>${unit.unit}</td>
+              <td>${unit.unitId || "—"}</td>
+              <td>${unit.unit || "—"}</td>
               <td>${unit.others || "N/A"}</td>
           `;
           unitsTableBody.appendChild(row);
       });
   }
 
-  // Fetch user data
   async function fetchUserData() {
       const token = localStorage.getItem("token");
       if (!token) {
-          alert("User not authenticated");
-          window.location.href = "/templates/index.html";
+          showBackdrop("Authentication required", "Please sign in again.", "error");
+          setTimeout(() => {
+              window.location.href = "/templates/index.html";
+          }, 1200);
           return;
       }
 
@@ -91,26 +130,27 @@ document.addEventListener("DOMContentLoaded", () => {
 
           const result = await response.json();
           if (result.status) {
-              document.getElementById("greeting").textContent = `Hello, ${result.userName}`;
-              document.getElementById("user-info").textContent = `Logged in as: ${result.userName}`;
+              const currentHour = new Date().getHours();
+              const greeting = currentHour < 12 ? "Good Morning" : currentHour < 18 ? "Good Afternoon" : "Good Evening";
+              document.getElementById("greeting").textContent = `${greeting}, ${result.userName || "Admin"}`;
+              document.getElementById("user-info").textContent = `Logged in as: ${result.userName || "User"}`;
           } else {
-              alert(result.log);
-              window.location.href = "/templates/index.html";
+              showBackdrop("Session expired", result.log || "Your session has expired.", "error");
+              setTimeout(() => {
+                  window.location.href = "/templates/index.html";
+              }, 1200);
           }
       } catch (error) {
           console.error("Error fetching user data:", error);
-          alert("Failed to fetch user data");
-          window.location.href = "/templates/index.html";
+          showBackdrop("Profile error", "Unable to load your session.", "error");
       }
   }
 
-  // Logout function
   document.getElementById("logout").onclick = function() {
       localStorage.removeItem("token");
       window.location.href = "/templates/index.html";
   };
 
-  // Home button function
   window.goHome = function() {
       window.location.href = "/templates/usersDashboard.html";
   };

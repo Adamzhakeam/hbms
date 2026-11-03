@@ -1,11 +1,34 @@
-// Check for token in local storage
 const token = localStorage.getItem('token');
+
 if (!token) {
-    // Redirect to login page if token is missing
     window.location.href = '../templates/index.html';
 }
 
-// Function to verify token and fetch user data
+function showNotice(title, message, type = 'error') {
+    const backdrop = document.getElementById('backdrop');
+    const titleEl = document.getElementById('backdropTitle');
+    const messageEl = document.getElementById('backdropMessage');
+    const iconEl = document.getElementById('backdropIcon');
+
+    titleEl.textContent = title;
+    messageEl.textContent = message;
+    backdrop.classList.remove('hidden');
+
+    if (type === 'success') {
+        iconEl.textContent = '✓';
+        iconEl.style.background = 'rgba(16, 185, 129, 0.12)';
+        iconEl.style.color = '#10b981';
+    } else {
+        iconEl.textContent = '!';
+        iconEl.style.background = 'rgba(239, 68, 68, 0.12)';
+        iconEl.style.color = '#ef4444';
+    }
+}
+
+function hideNotice() {
+    document.getElementById('backdrop').classList.add('hidden');
+}
+
 function fetchUserProfile() {
     $.ajax({
         url: 'http://127.0.0.1:5000/profile',
@@ -15,44 +38,52 @@ function fetchUserProfile() {
         },
         success: function(response) {
             if (response.status) {
-                // Display user info in the header
-                $('#userName').text(`Welcome, ${response.userName}`);
-                $('#userRole').text(`Role: ${response.role}`);
+                $('#userName').text(`${response.userName || 'User'}`);
+                $('#userRole').text(`Role: ${response.role || 'User'}`);
             } else {
-                // Redirect to login page if token is invalid
-                window.location.href = '../static/index.html';
+                showNotice('Session expired', response.log || 'Please sign in again.', 'error');
+                setTimeout(() => {
+                    window.location.href = '../templates/index.html';
+                }, 1200);
             }
         },
         error: function(jqXHR, textStatus, errorThrown) {
-            console.error("Error fetching user profile:", textStatus, errorThrown);
-            // Redirect to login page if there's an error
-            window.location.href = '../static/index.html';
+            console.error('Error fetching user profile:', textStatus, errorThrown);
+            showNotice('Profile error', 'Unable to load your session right now.', 'error');
         }
     });
 }
 
-// Fetch user profile on page load
-$(document).ready(function() {
+$(document).ready(function () {
     fetchUserProfile();
 
-    // Initialize Select2
     $('.searchable-dropdown').select2({
-        placeholder: "Search or Add",
+        placeholder: 'Search or select',
         allowClear: true
     });
 
-    // Fetch customers and products
     fetchCustomers();
     fetchProducts();
 
-    // Handle customer dropdown change
-    $('#customer').on('change', function() {
-        if ($(this).val()) {
-            $('#manualCustomer').hide();
+    $('#customer').on('change', function () {
+        const hasCustomer = !!$(this).val();
+        $('#manualCustomer').toggleClass('hidden', hasCustomer);
+
+        if (hasCustomer) {
             $('#customerName, #customerPhone').val('');
-        } else {
-            $('#manualCustomer').show();
         }
+    });
+
+    document.getElementById('closeBackdropBtn').addEventListener('click', hideNotice);
+    document.getElementById('backdrop').addEventListener('click', function (event) {
+        if (event.target === this) {
+            hideNotice();
+        }
+    });
+
+    document.getElementById('logoutBtn').addEventListener('click', function () {
+        localStorage.removeItem('token');
+        window.location.href = '../templates/index.html';
     });
 });
 
@@ -61,56 +92,49 @@ let invoiceItems = [];
 function fetchCustomers() {
     $.post('http://127.0.0.1:5000/fetchAllCustomers', function(response) {
         if (response.status && Array.isArray(response.log)) {
-            let customerDropdown = $('#customer');
-            customerDropdown.empty().append('<option value="">Select Customer or Add New</option>');
+            const customerDropdown = $('#customer');
+            customerDropdown.empty().append('<option value="">Select customer or add new</option>');
             response.log.forEach(customer => {
                 customerDropdown.append(`<option value="${customer.customerId}">${customer.customerName} - ${customer.customerPhoneNumber}</option>`);
             });
+            customerDropdown.trigger('change');
         } else {
-            console.error("Invalid response format from fetchAllCustomers:", response);
+            console.error('Invalid response format from fetchAllCustomers:', response);
         }
     }).fail(function(jqXHR, textStatus, errorThrown) {
-        console.error("Error fetching customers:", textStatus, errorThrown);
+        console.error('Error fetching customers:', textStatus, errorThrown);
+        showNotice('Customer load failed', 'Unable to load customer list.', 'error');
     });
 }
 
 function fetchProducts() {
     $.post('http://127.0.0.1:5000/fetchAllProducts', function(response) {
         if (response.status && Array.isArray(response.log)) {
-            let productDropdown = $('#product');
-            productDropdown.empty().append('<option value="">Select Product</option>');
+            const productDropdown = $('#product');
+            productDropdown.empty().append('<option value="">Select product</option>');
             response.log.forEach(product => {
                 productDropdown.append(`<option value="${product.productId}" data-price="${product.productSalePrice}">${product.productName}</option>`);
             });
         } else {
-            console.error("Invalid response format from fetchAllProducts:", response);
+            console.error('Invalid response format from fetchAllProducts:', response);
         }
     }).fail(function(jqXHR, textStatus, errorThrown) {
-        console.error("Error fetching products:", textStatus, errorThrown);
+        console.error('Error fetching products:', textStatus, errorThrown);
+        showNotice('Product load failed', 'Unable to load product list.', 'error');
     });
 }
 
-function addProduct() {
-    let productId = $('#product').val();
-    let productName = $('#product option:selected').text();
-    let price = parseFloat($('#product option:selected').attr('data-price')) || 0;
-    let quantity = parseInt($('#quantity').val()) || 1;
-
-    if (!productId) {
-        alert("Please select a product.");
-        return;
-    }
-
-    let total = price * quantity;
-
-    invoiceItems.push({ productId, productName, quantity, price, total });
-    updateInvoiceTable();
-}
-
 function updateInvoiceTable() {
-    let tbody = $('#invoiceTable tbody');
+    const tbody = $('#invoiceTable tbody');
     tbody.empty();
     let totalAmount = 0;
+
+    if (invoiceItems.length === 0) {
+        tbody.append('<tr><td colspan="5" class="empty-state">No products added yet.</td></tr>');
+        $('#totalAmount').text('UGX 0.00');
+        $('#summaryItems').text('0');
+        return;
+    }
 
     invoiceItems.forEach((item, index) => {
         totalAmount += item.total;
@@ -118,14 +142,42 @@ function updateInvoiceTable() {
             <tr>
                 <td>${item.productName}</td>
                 <td>${item.quantity}</td>
-                <td>${item.price}</td>
-                <td>${item.total}</td>
-                <td><button onclick="removeItem(${index})">Remove</button></td>
+                <td>${formatMoney(item.price)}</td>
+                <td>${formatMoney(item.total)}</td>
+                <td><button class="remove-btn" type="button" onclick="removeItem(${index})">Remove</button></td>
             </tr>
         `);
     });
 
-    $('#totalAmount').text(totalAmount.toFixed(2));
+    $('#summaryItems').text(invoiceItems.length);
+    $('#totalAmount').text(formatMoney(totalAmount));
+}
+
+function formatMoney(value) {
+    const amount = Number(value || 0);
+    return new Intl.NumberFormat('en-UG', {
+        style: 'currency',
+        currency: 'UGX',
+        maximumFractionDigits: 2
+    }).format(amount);
+}
+
+function addProduct() {
+    const productId = $('#product').val();
+    const productName = $('#product option:selected').text();
+    const price = parseFloat($('#product option:selected').attr('data-price')) || 0;
+    const quantity = parseInt($('#quantity').val()) || 1;
+
+    if (!productId) {
+        showNotice('Select a product', 'Please choose a product to add to the invoice.', 'error');
+        return;
+    }
+
+    const total = price * quantity;
+    invoiceItems.push({ productId, productName, quantity, price, total });
+    updateInvoiceTable();
+    $('#quantity').val(1);
+    $('#product').val('').trigger('change');
 }
 
 function removeItem(index) {
@@ -134,67 +186,55 @@ function removeItem(index) {
 }
 
 function generateInvoice() {
-    let customer = $('#customer').val();
-    let customerName = $('#customerName').val();
-    let customerPhone = $('#customerPhone').val();
+    const customer = $('#customer').val();
+    const customerName = $('#customerName').val().trim();
+    const customerPhone = $('#customerPhone').val().trim();
 
-    // Validate customer input
     if (!customer && (!customerName || !customerPhone)) {
-        alert("Please select or enter a customer.");
+        showNotice('Customer required', 'Please select an existing customer or enter a new customer name and phone number.', 'error');
         return;
     }
 
-    // Validate products
     if (invoiceItems.length === 0) {
-        alert("Please add at least one product.");
+        showNotice('No items', 'Please add at least one product to the invoice.', 'error');
         return;
     }
 
-    // Prepare invoice data
-    let invoiceData = {
+    const invoiceData = {
         customer: {
-            name: customer ? $('#customer option:selected').text().split(' _ ')[0] : customerName,
-            phone: customer ? $('#customer option:selected').text().split(' _ ')[1] : customerPhone
+            name: customer ? $('#customer option:selected').text().split(' - ')[0].trim() : customerName,
+            phone: customer ? $('#customer option:selected').text().split(' - ')[1]?.trim() || '' : customerPhone
         },
         items: invoiceItems,
-        totalAmount: parseFloat($('#totalAmount').text())
+        totalAmount: parseFloat($('#totalAmount').text().replace(/[^\d.-]/g, '')) || 0
     };
 
-    console.log("Invoice Data:", invoiceData); // Debugging
+    $('#summaryCustomer').text(invoiceData.customer.name || 'Manual');
 
     try {
-        // Create a new workbook
-        let wb = XLSX.utils.book_new();
-
-        // Combine all data into one sheet
-        let data = [
-            ["Invoice for:", invoiceData.customer.name || "N/A"], // Title row
-            ["Customer Phone:", invoiceData.customer.phone || "N/A"],
-            [], // Empty row for spacing
-            ["Product", "Quantity", "Price", "Total"]
+        const wb = XLSX.utils.book_new();
+        const data = [
+            ['Invoice for:', invoiceData.customer.name || 'N/A'],
+            ['Customer Phone:', invoiceData.customer.phone || 'N/A'],
+            [],
+            ['Product', 'Quantity', 'Price', 'Total']
         ];
 
-        // Add product rows
         invoiceData.items.forEach(item => {
             data.push([item.productName, item.quantity, item.price, item.total]);
         });
 
-        // Add total amount
-        data.push([], ["Total Amount", invoiceData.totalAmount]);
+        data.push([], ['Total Amount', invoiceData.totalAmount]);
 
-        // Convert data to a worksheet
-        let ws = XLSX.utils.aoa_to_sheet(data);
+        const ws = XLSX.utils.aoa_to_sheet(data);
+        XLSX.utils.book_append_sheet(wb, ws, 'Invoice');
 
-        // Add the worksheet to the workbook
-        XLSX.utils.book_append_sheet(wb, ws, "Invoice");
-
-        // Generate the invoice file name
-        let fileName = `Invoice_${invoiceData.customer.name || "Customer"}_${invoiceData.customer.phone || "NoPhone"}.xlsx`;
-
-        // Generate the Excel file and trigger download
+        const fileName = `Invoice_${(invoiceData.customer.name || 'Customer').replace(/\s+/g, '_')}_${invoiceData.customer.phone || 'NoPhone'}.xlsx`;
         XLSX.writeFile(wb, fileName);
+
+        showNotice('Invoice ready', 'The Excel invoice file was generated successfully.', 'success');
     } catch (error) {
-        console.error("Error generating invoice:", error);
-        alert("Error generating invoice. Check console for details.");
+        console.error('Error generating invoice:', error);
+        showNotice('Generation failed', 'Error generating invoice. Check the console for details.', 'error');
     }
 }
