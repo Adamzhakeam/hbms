@@ -1,222 +1,180 @@
-// add hovered class to selected list item
-let list = document.querySelectorAll(".navigation li");
+let salesTrendChart;
 
-function activeLink() {
-  list.forEach((item) => {
-    item.classList.remove("hovered");
-  });
-  this.classList.add("hovered");
+function formatCurrency(value) {
+  const amount = Number(value || 0);
+  return new Intl.NumberFormat('en-UG', {
+    style: 'currency',
+    currency: 'UGX',
+    maximumFractionDigits: 0
+  }).format(amount);
 }
 
-list.forEach((item) => item.addEventListener("mouseover", activeLink));
+function formatMonth(monthKey) {
+  if (!monthKey) return 'N/A';
+  const [year, month] = monthKey.split('-').map(Number);
+  const date = new Date(year, month - 1, 1);
+  return new Intl.DateTimeFormat('en-US', { month: 'short', year: '2-digit' }).format(date);
+}
 
-// Menu Toggle
-let toggle = document.querySelector(".toggle");
-let navigation = document.querySelector(".navigation");
-let main = document.querySelector(".main");
+async function ensureAdminAccess() {
+  const token = localStorage.getItem('token');
+  if (!token) {
+    window.location.href = '/templates/index.html';
+    return false;
+  }
 
-toggle.onclick = function () {
-  navigation.classList.toggle("active");
-  main.classList.toggle("active");
-};
-// fetching all products 
-document.addEventListener('DOMContentLoaded', () => {
-  fetchTotalProducts();
-});
-
-function fetchTotalProducts() {
-  fetch('http://127.0.0.1:5000/fetchAllProducts', {
+  try {
+    const response = await fetch('/profile', {
       method: 'POST',
       headers: {
-          'Content-Type': 'application/json'
+        Authorization: `Bearer ${token}`
       }
-  })
-  .then(response => response.json())
-  .then(data => {
-      if (data.status) {
-          updateTotalProducts(data.log.length);
-      } else {
-          console.error('Failed to fetch products:', data.log);
-          updateTotalProducts(0); // Set to 0 if there's an error or no products
-      }
-  })
-  .catch(error => {
-      console.error('Error fetching products:', error);
-      updateTotalProducts(0); // Set to 0 if there's an error
-  });
+    });
+
+    const result = await response.json();
+    if (!result || !result.status) {
+      window.location.href = '/templates/index.html';
+      return false;
+    }
+
+    const role = String(result.role || '').toUpperCase();
+    if (role !== 'ADMIN' && role !== 'MANAGER') {
+      window.location.href = '/templates/usersDashboard.html';
+      return false;
+    }
+
+    const badge = document.getElementById('userRoleBadge');
+    if (badge) badge.textContent = role;
+    return true;
+  } catch (error) {
+    console.error('Profile validation error:', error);
+    window.location.href = '/templates/index.html';
+    return false;
+  }
 }
 
-function updateTotalProducts(total) {
-  const totalProductsElement = document.getElementById('totalNumberOfProducts');
-  totalProductsElement.textContent = total;
-}
-// -----the sales fetch on the sals card 
-document.addEventListener('DOMContentLoaded', () => {
-  fetchTotalSales();
-});
+async function loadDashboardSummary() {
+  const token = localStorage.getItem('token');
+  if (!token) return;
 
-function fetchTotalSales() {
-  fetch('http://127.0.0.1:5000/fetchAllSales', {
+  try {
+    const response = await fetch('/adminDashboardSummary', {
       method: 'POST',
       headers: {
-          'Content-Type': 'application/json'
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
       }
-  })
-  .then(response => response.json())
-  .then(data => {
-      if (data.status) {
-          updateTotalSales(data.log.length);
-      } else {
-          console.error('Failed to fetch sales:', data.log);
-          updateTotalSales(0); // Set to 0 if there's an error or no sales
+    });
+
+    const result = await response.json();
+    if (!result || !result.status) {
+      throw new Error(result && result.log ? result.log : 'Unable to load dashboard report');
+    }
+
+    const summary = result.log || {};
+
+    document.getElementById('dailySalesValue').textContent = formatCurrency(summary.todaySales);
+    document.getElementById('dailyExpensesValue').textContent = formatCurrency(summary.todayExpenses);
+    document.getElementById('openingCashValue').textContent = formatCurrency(summary.openingBalance);
+    document.getElementById('dailyNetValue').textContent = formatCurrency(summary.dailyNet);
+    document.getElementById('summaryTotalSales').textContent = formatCurrency(summary.totalSales);
+    document.getElementById('summaryTotalExpenses').textContent = formatCurrency(summary.totalExpenses);
+    document.getElementById('summaryMonthlyProfit').textContent = formatCurrency(summary.monthlyProfit);
+
+    const netText = summary.dailyNet >= 0 ? 'Positive today' : 'Negative today';
+    document.getElementById('dailyNetMeta').textContent = netText;
+
+    renderTrendChart(summary.trend || []);
+    renderMonthlyOverview(summary.monthlyOverview || []);
+  } catch (error) {
+    console.error('Failed to load dashboard summary:', error);
+    document.getElementById('dailySalesValue').textContent = 'UGX 0';
+    document.getElementById('dailyExpensesValue').textContent = 'UGX 0';
+    document.getElementById('openingCashValue').textContent = 'UGX 0';
+    document.getElementById('dailyNetValue').textContent = 'UGX 0';
+  }
+}
+
+function renderTrendChart(trend) {
+  const canvas = document.getElementById('salesTrendChart');
+  if (!canvas) return;
+
+  const labels = trend.map((point) => point.label || '');
+  const values = trend.map((point) => Number(point.sales || 0));
+
+  if (salesTrendChart) {
+    salesTrendChart.destroy();
+  }
+
+  salesTrendChart = new Chart(canvas.getContext('2d'), {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [{
+        label: 'Sales',
+        data: values,
+        borderColor: '#4f46e5',
+        backgroundColor: 'rgba(79, 70, 229, 0.12)',
+        borderWidth: 3,
+        fill: true,
+        tension: 0.35,
+        pointRadius: 4,
+        pointHoverRadius: 6
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false }
+      },
+      scales: {
+        y: {
+          beginAtZero: true,
+          ticks: {
+            callback: (value) => 'UGX ' + Number(value).toLocaleString()
+          }
+        }
       }
-  })
-  .catch(error => {
-      console.error('Error fetching sales:', error);
-      updateTotalSales(0); // Set to 0 if there's an error
+    }
   });
 }
 
-function updateTotalSales(total) {
-  const totalSalesElement = document.getElementById('totalSales');
-  totalSalesElement.textContent = total;
+function renderMonthlyOverview(monthlyOverview) {
+  const container = document.getElementById('monthlyOverview');
+  if (!container) return;
+
+  if (!monthlyOverview.length) {
+    container.innerHTML = '<p class="empty-state">No monthly performance data available.</p>';
+    return;
+  }
+
+  container.innerHTML = monthlyOverview.map((item) => `
+    <div class="overview-item">
+      <div>
+        <strong>${formatMonth(item.month)}</strong>
+      </div>
+      <div class="mini-metrics">
+        <span>Sales: ${formatCurrency(item.sales)}</span>
+        <span>Exp: ${formatCurrency(item.expenses)}</span>
+        <span>Profit: ${formatCurrency(item.profit)}</span>
+      </div>
+    </div>
+  `).join('');
 }
-// ----these are the total sales 
-document.addEventListener('DOMContentLoaded', () => {
-  fetchTotalAmountPaid();
+
+document.getElementById('homeBtn')?.addEventListener('click', () => {
+  window.location.href = '/templates/usersDashboard.html';
 });
 
-function fetchTotalAmountPaid() {
-  fetch('http://127.0.0.1:5000/fetchAllSales', {
-      method: 'POST',
-      headers: {
-          'Content-Type': 'application/json'
-      }
-  })
-  .then(response => response.json())
-  .then(data => {
-      if (data.status) {
-          const totalAmountPaid = calculateTotalAmountPaid(data.log);
-          updateTotalAmountPaid(totalAmountPaid);
-      } else {
-          console.error('Failed to fetch sales:', data.log);
-          updateTotalAmountPaid(0); // Set to 0 if there's an error or no sales
-      }
-  })
-  .catch(error => {
-      console.error('Error fetching sales:', error);
-      updateTotalAmountPaid(0); // Set to 0 if there's an error
-  });
-}
-
-function calculateTotalAmountPaid(sales) {
-  let total = 0;
-  sales.forEach(sale => {
-      total += parseFloat(sale.amountPaid);
-  });
-  return total;
-}
-
-function updateTotalAmountPaid(total) {
-  const totalAmountPaidElement = document.getElementById('totalAmountPaid');
-  totalAmountPaidElement.textContent = `ugx${total.toFixed(2)}`;
-}
-// -----this js below is responsible for the table 
-// ----chart----
-
-	// global options variable
-	var options = {
-		responsive: true,
-		easing:'easeInExpo',
-		scaleBeginAtZero: true,
-        // you don't have to define this here, it exists inside the global defaults
-		legendTemplate: "<ul class=\"<%=name.toLowerCase()%>-legend\"><% for (var i=0; i<segments.length; i++){%><li><span style=\"background-color:<%=segments[i].fillColor%>\"></span><%if(segments[i].label){%><%=segments[i].label%><%}%></li><%}%></ul>"
-	}
-
-		// PIE
-		// PROPERTY TYPE DISTRIBUTION
-		// context
-		var ctxPTD = $("#property_types").get(0).getContext("2d");
-		// data
-		var dataPTD = [
-			{
-				label: "Single Family Residence",
-				color: "#5093ce",
-				highlight: "#78acd9",
-				value: 52
-			},
-			{
-				label: "Townhouse/Condo",
-				color: "#c7ccd1",
-				highlight: "#e3e6e8",
-				value: 12
-			},
-			{
-				label: "Land",
-				color: "#7fc77f",
-				highlight: "#a3d7a3",
-				value: 6
-			},
-			{
-				label: "Multifamily",
-				color: "#fab657",
-				highlight: "#fbcb88",
-				value: 8
-			},
-			{
-				label: "Farm/Ranch",
-				color: "#eaaede",
-				highlight: "#f5d6ef",
-				value: 8
-			},
-			{
-				label: "Commercial",
-				color: "#dd6864",
-				highlight: "#e6918e",
-				value: 14
-			},
-			
-		]
-
-		// Property Type Distribution
-		var propertyTypes = new Chart(ctxPTD).Pie(dataPTD, options);
-			// pie chart legend
-			$("#pie_legend").html(propertyTypes.generateLegend());
-
-
-// ++++++==========this is for the table 
-
-
-
-document.addEventListener('DOMContentLoaded', () => {
-  fetchCategories();
+document.getElementById('logoutBtn')?.addEventListener('click', () => {
+  localStorage.removeItem('token');
+  localStorage.removeItem('userName');
+  window.location.href = '/templates/index.html';
 });
 
-function fetchCategories() {
-  fetch('http://127.0.0.1:5000/fetchAllCategories', {
-      method: 'POST',
-      headers: {
-          'Content-Type': 'application/json'
-      }
-  })
-  .then(response => response.json())
-  .then(data => {
-      if (data.status) {
-          populateCategories(data.log);
-      } else {
-          console.error('Failed to fetch categories:', data.log);
-      }
-  })
-  .catch(error => {
-      console.error('Error fetching categories:', error);
-  });
-}
-
-function populateCategories(categories) {
-  categories.forEach((category, index) => {
-      const categoryElement = document.getElementById(`category${index + 1}`);
-      if (categoryElement) {
-          categoryElement.innerHTML = `${category.category} <br> <span>${category.category}</span>`;
-      }
-  });
-}
+document.addEventListener('DOMContentLoaded', async () => {
+  const allowed = await ensureAdminAccess();
+  if (!allowed) return;
+  await loadDashboardSummary();
+});

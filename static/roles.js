@@ -92,6 +92,15 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
 
+        const token = localStorage.getItem('token');
+        if (!token) {
+            showBackdrop('Authentication required', 'Please sign in again.', 'error');
+            setTimeout(() => {
+                window.location.href = '/templates/index.html';
+            }, 1200);
+            return;
+        }
+
         const payload = {
             role,
             others: {
@@ -103,7 +112,8 @@ document.addEventListener('DOMContentLoaded', () => {
             const response = await fetch('http://127.0.0.1:5000/createRole', {
                 method: 'POST',
                 headers: {
-                    'Content-Type': 'application/json'
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${token}`
                 },
                 body: JSON.stringify(payload)
             });

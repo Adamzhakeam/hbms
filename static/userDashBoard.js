@@ -136,7 +136,7 @@ const modules = [
     title: 'Admin dashboard',
     description: 'View overall system performance and administration tools.',
     icon: 'speed',
-    href: '/templates/adminDashboard.html',
+    href: '/adminDashboard',
     type: 'Overview'
   },
   {

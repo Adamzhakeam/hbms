@@ -274,6 +274,141 @@ def dashboard():
     
     return jsonify({'status': True, 'userName': userName, 'role': role})
 
+
+@app.route('/adminDashboard', methods=['GET'])
+def admin_dashboard_page():
+    return render_template('adminDashboard.html')
+
+
+@app.route('/templates/index.html', methods=['GET'])
+def login_template_page():
+    return render_template('index.html')
+
+
+@app.route('/templates/usersDashboard.html', methods=['GET'])
+def users_dashboard_template_page():
+    return render_template('usersDashboard.html')
+
+
+@app.route('/templates/adminDashboard.html', methods=['GET'])
+def admin_dashboard_template():
+    return render_template('adminDashboard.html')
+
+
+@app.route('/adminDashboardSummary', methods=['POST'])
+@token_required(['ADMIN', 'MANAGER'])
+def admin_dashboard_summary():
+    from db import fetchAllSales, fetchExpensesFromDb, fetchCashDrawerEntries
+
+    salesResult = fetchAllSales()
+    expenseResult = fetchExpensesFromDb()
+    cashResult = fetchCashDrawerEntries(page=1, limit=1000)
+
+    sales = salesResult.get('log', []) if salesResult.get('status') else []
+    expenses = expenseResult.get('log', []) if expenseResult.get('status') else []
+    cashEntries = cashResult.get('log', []) if cashResult.get('status') else []
+
+    today = datetime.today().strftime('%Y-%m-%d')
+    todayDate = datetime.today().date()
+
+    def numeric(value, fallback=0):
+        try:
+            return float(value if value is not None else fallback)
+        except (TypeError, ValueError):
+            return float(fallback)
+
+    totalSales = sum(numeric(sale.get('amountPaid'), sale.get('grandTotal', 0)) for sale in sales)
+    totalExpenses = sum(numeric(expense.get('amountSpent'), 0) for expense in expenses)
+
+    todaysSales = sum(
+        numeric(sale.get('amountPaid'), sale.get('grandTotal', 0))
+        for sale in sales if (sale.get('dateSold') or '').startswith(today[:10])
+    )
+    todaysExpenses = sum(
+        numeric(expense.get('amountSpent'), 0)
+        for expense in expenses if (expense.get('dateOfExpense') or '').startswith(today[:10])
+    )
+
+    openingBalance = 0
+    for entry in sorted(cashEntries, key=lambda row: str(row.get('date', '')), reverse=True):
+        if str(entry.get('date', '')) == today:
+            openingBalance = numeric(entry.get('openingBalance'), 0)
+            break
+
+    dailyNet = todaysSales - openingBalance - todaysExpenses
+
+    trend = []
+    for dayOffset in range(6, -1, -1):
+        day = todayDate - timedelta(days=dayOffset)
+        dayKey = day.strftime('%Y-%m-%d')
+        daySales = sum(
+            numeric(sale.get('amountPaid'), sale.get('grandTotal', 0))
+            for sale in sales if (sale.get('dateSold') or '').startswith(dayKey)
+        )
+        trend.append({
+            'label': day.strftime('%b %d'),
+            'sales': round(daySales, 2)
+        })
+
+    monthKeys = []
+    monthMap = {}
+    for offset in range(5, -1, -1):
+        monthDate = (todayDate.replace(day=1) - timedelta(days=0))
+        # build a distinct 6-month window in ascending order
+        year = todayDate.year
+        month = todayDate.month - offset
+        while month <= 0:
+            year -= 1
+            month += 12
+        while month > 12:
+            month -= 12
+            year += 1
+        monthKey = f'{year}-{month:02d}'
+        monthKeys.append(monthKey)
+        monthMap[monthKey] = {'month': monthKey, 'sales': 0, 'expenses': 0, 'profit': 0}
+
+    for sale in sales:
+        dateValue = sale.get('dateSold')
+        if not dateValue:
+            continue
+        monthKey = dateValue[:7]
+        if monthKey in monthMap:
+            monthMap[monthKey]['sales'] += numeric(sale.get('amountPaid'), sale.get('grandTotal', 0))
+
+    for expense in expenses:
+        dateValue = expense.get('dateOfExpense')
+        if not dateValue:
+            continue
+        monthKey = dateValue[:7]
+        if monthKey in monthMap:
+            monthMap[monthKey]['expenses'] += numeric(expense.get('amountSpent'), 0)
+
+    monthlyOverview = []
+    for monthKey in monthKeys:
+        entry = monthMap.get(monthKey, {'sales': 0, 'expenses': 0})
+        entry['profit'] = entry['sales'] - entry['expenses']
+        monthlyOverview.append({
+            'month': monthKey,
+            'sales': round(entry['sales'], 2),
+            'expenses': round(entry['expenses'], 2),
+            'profit': round(entry['profit'], 2)
+        })
+
+    return jsonify({
+        'status': True,
+        'log': {
+            'totalSales': round(totalSales, 2),
+            'totalExpenses': round(totalExpenses, 2),
+            'todaySales': round(todaysSales, 2),
+            'todayExpenses': round(todaysExpenses, 2),
+            'openingBalance': round(openingBalance, 2),
+            'dailyNet': round(dailyNet, 2),
+            'trend': trend,
+            'monthlyOverview': monthlyOverview,
+            'monthlyProfit': round(sum(item['profit'] for item in monthlyOverview), 2)
+        }
+    })
+
                 
 # ---- these are routes to handle products activities in the database ----
 @app.route('/registerProduct',methods=['POST'])
@@ -827,7 +962,7 @@ def handleFetchProductSaleOnSpecificDateFromTo():
 # ------the module below is responsible fo handling user and roles  related endpoints 
 
 @app.route('/adduser',methods=['POST'])
-@role_required(['MANAGER'])
+@role_required(['MANAGER','ADMIN'])
 def handleAdduser():
     '''
     this function is responsible for handling 
@@ -942,7 +1077,7 @@ def handleEditCredit():
 
 # ------below these endpoints handle roles --
 @app.route('/createRole',methods=['POST'])
-@role_required(['ADMIN'])
+@role_required(['ADMIN','MANAGER'])
 def handleCreateRole():
     
     '''

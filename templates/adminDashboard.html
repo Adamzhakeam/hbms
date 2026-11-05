@@ -5,302 +5,121 @@
     <meta charset="UTF-8">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Responsive ADMIN Dashboard | predator #serial RawDawger </title>
-    <link href="//maxcdn.bootstrapcdn.com/bootstrap/4.1.1/css/bootstrap.min.css" rel="stylesheet" id="bootstrap-css">
-<script src="//maxcdn.bootstrapcdn.com/bootstrap/4.1.1/js/bootstrap.min.js"></script>
-<script src="//code.jquery.com/jquery-1.11.1.min.js"></script>
-<!------ Include the above in your HEAD tag ---------->
-
-
-
-<script type="text/javascript" src="//cdnjs.cloudflare.com/ajax/libs/Chart.js/1.0.1/Chart.min.js"></script>
-    <!-- ======= Styles ====== -->
-    <link rel="stylesheet" href="../static/ADMIN.css">
+    <title>Admin Overview Dashboard</title>
+    <link rel="stylesheet" href="../static/admindashboard.css">
 </head>
 
 <body>
-    <!-- =============== Navigation ================ -->
-    <div class="container">
-        <div class="navigation">
-            <ul>
-                <li>
-                    <a href="#">
-                        <span class="icon">
-                            <ion-icon name="logo-apple"></ion-icon>
-                        </span>
-                        <span class="title">ACUTIVA AUTO SHOP</span>
-                    </a>
-                </li>
-
-                <li>
-                    <a href="#">
-                        <span class="icon">
-                            <ion-icon name="home-outline"></ion-icon>
-                        </span>
-                        <span class="title">Dashboard</span>
-                    </a>
-                </li>
-
-                <!-- <ul> -->
-                    <li>
-                        <a href="file:///home/predator/Documents/hbms/templates/customer.html">
-                            <span class="icon">
-                                <ion-icon name="people-outline"></ion-icon>
-                            </span>
-                            <span class="title">Customers</span>
-                        </a>
-                    </li>
-                <!-- </ul> -->
-                
-                <!-- Include the Ionicons library -->
-                <script src="https://unpkg.com/ionicons@5.5.2/dist/ionicons.js"></script>
-                <li>
-                    <a href="file:///home/predator/Documents/hbms/templates/users.html">
-                        <span class="icon">
-                            <ion-icon name="person"></ion-icon>
-                        </span>
-                        <span class="title">users</span>
-                    </a>
-                </li>
-
-                <li>
-                    <a href="#">
-                        <span class="icon">
-                            <ion-icon name="card"></ion-icon>
-                        </span>
-                        <span class="title">Expenses</span>
-                    </a>
-                </li>
-
-                <li>
-                    <a href="#">
-                        <span class="icon">
-                            <ion-icon name="car"></ion-icon>
-                        </span>
-                        <span class="title">Suppliers</span>
-                    </a>
-                </li>
-
-                <li>
-                    <a href="#">
-                        <span class="icon">
-                            <ion-icon name="lock-closed-outline"></ion-icon>
-                        </span>
-                        <span class="title">Password</span>
-                    </a>
-                </li>
-
-                <li>
-                    <a href="#">
-                        <span class="icon">
-                            <ion-icon name="log-out-outline"></ion-icon>
-                        </span>
-                        <span class="title">Sign Out</span>
-                    </a>
-                </li>
-            </ul>
-        </div>
-
-        <!-- ========================= Main ==================== -->
-        <div class="main">
-            <div class="topbar">
-                <div class="toggle">
-                    <ion-icon name="menu-outline"></ion-icon>
-                </div>
-
-                <div class="search">
-                    <label>
-                        <input type="text" placeholder="Search here">
-                        <ion-icon name="search-outline"></ion-icon>
-                    </label>
-                </div>
-
-                <div class="user">
-                    <img src="assets/imgs/customer01.jpg" alt="">
+    <div class="admin-shell">
+        <aside class="sidebar">
+            <div class="brand-block">
+                <div class="brand-mark">B</div>
+                <div>
+                    <h2>Business</h2>
+                    <small>Operations</small>
                 </div>
             </div>
 
-            <!-- ======================= Cards ================== -->
-            <div class="cardBox">
-                <div class="card" id="productCard">
-                    <div>
-                        <div class="numbers" id="totalNumberOfProducts">0</div>
-                        <div class="cardName">Total Products</div>
-                    </div>
-                    <div class="iconBx">
-                        <ion-icon name="eye-outline"></ion-icon>
-                    </div>
-                </div>
-                
-                <!-- Include the Ionicons library -->
-                <script src="https://unpkg.com/ionicons@5.5.2/dist/ionicons.js"></script>
-                
-                <script>
-                    document.addEventListener('DOMContentLoaded', () => {
-                        const productCard = document.getElementById('productCard');
-                        productCard.addEventListener('click', () => {
-                            window.location.href = 'file:///home/predator/Documents/hbms/templates/productDetails.html';
-                        });
-                    });
-                </script>
-                
-                
-                <div class="card" id="salesCard">
-                    <div>
-                        <div class="numbers" id="totalSales">0</div>
-                        <div class="cardName">Sales</div>
-                    </div>
-                    <div class="iconBx">
-                        <ion-icon name="cart-outline"></ion-icon>
-                    </div>
-                </div>
-                
-                <!-- Include the Ionicons library -->
-                <script src="https://unpkg.com/ionicons@5.5.2/dist/ionicons.js"></script>
-                
-                <script>
-                    document.addEventListener('DOMContentLoaded', () => {
-                        const productCard = document.getElementById('salesCard');
-                        productCard.addEventListener('click', () => {
-                            window.location.href = 'file:///home/predator/Documents/hbms/templates/salesDetails.html';
-                        });
-                    });
-                </script>
-                
-                
-                <div class="card">
-                    <div>
-                        <div class="numbers">284</div>
-                        <div class="cardName">Comments</div>
-                    </div>
+            <nav class="side-nav">
+                <a href="/templates/usersDashboard.html" class="nav-item">Dashboard</a>
+                <a href="/templates/salesDetails.html" class="nav-item">Sales</a>
+                <a href="/templates/expenses.html" class="nav-item">Expenses</a>
+                <a href="/templates/cashDrawer.html" class="nav-item">Cash drawer</a>
+                <a href="/templates/reports.html" class="nav-item">Reports</a>
+                <a href="/templates/users.html" class="nav-item">Users</a>
+                <a href="/templates/roles.html" class="nav-item">Roles</a>
+                <button id="logoutBtn" class="nav-logout" type="button">Logout</button>
+            </nav>
+        </aside>
 
-                    <div class="iconBx">
-                        <ion-icon name="chatbubbles-outline"></ion-icon>
-                    </div>
+        <main class="main-panel">
+            <header class="topbar">
+                <div>
+                    <p class="eyebrow">Admin overview</p>
+                    <h1>Operations dashboard</h1>
                 </div>
+                <div class="topbar-actions">
+                    <span id="userRoleBadge" class="role-badge">Admin</span>
+                    <button id="homeBtn" class="secondary-btn" type="button">Home</button>
+                </div>
+            </header>
 
-                <div class="card">
+            <section class="summary-grid">
+                <article class="stat-card accent-blue">
+                    <div class="card-topline">Daily sales</div>
+                    <div class="stat-value" id="dailySalesValue">UGX 0</div>
+                    <div class="stat-meta" id="dailySalesMeta">Today</div>
+                </article>
+
+                <article class="stat-card accent-amber">
+                    <div class="card-topline">Daily expenses</div>
+                    <div class="stat-value" id="dailyExpensesValue">UGX 0</div>
+                    <div class="stat-meta" id="dailyExpensesMeta">Today</div>
+                </article>
+
+                <article class="stat-card accent-green">
+                    <div class="card-topline">Morning cash</div>
+                    <div class="stat-value" id="openingCashValue">UGX 0</div>
+                    <div class="stat-meta">Opening balance</div>
+                </article>
+
+                <article class="stat-card accent-red">
+                    <div class="card-topline">Daily net</div>
+                    <div class="stat-value" id="dailyNetValue">UGX 0</div>
+                    <div class="stat-meta" id="dailyNetMeta">Sales - opening cash - expenses</div>
+                </article>
+            </section>
+
+            <section class="chart-panel panel">
+                <div class="panel-header">
                     <div>
-                        <div class="numbers" id="totalAmountPaid">ugx0.00</div>
-                        <div class="cardName">Earning</div>
+                        <p class="eyebrow">Performance</p>
+                        <h2>Sales trend</h2>
                     </div>
-                    <div class="iconBx">
-                        <ion-icon name="cash-outline"></ion-icon>
-                    </div>
+                    <div class="panel-badge">Last 7 days</div>
                 </div>
-                
-            </div>
+                <canvas id="salesTrendChart" height="120"></canvas>
+            </section>
 
-            <!-- ================ Order Details List ================= -->
-        <div class="details">
-                <!-- <div class="recentOrders"> -->
-                    <div class="col-md-5 my-5 mx-auto">
-                        <div class="card text-center shadow">
-                            <div class="card-header text-left"><b>Chart.js</b> - Pie Chart with Legends</div>
-                            <div class="card-body">
-                                <div class="chart">
-                                    <canvas id="property_types" class="pie"></canvas>
-                                    <div id="pie_legend" class="py-3 text-left col-md-7 mx-auto"></div>
-                                </div>
-                            </div>
+            <section class="info-grid">
+                <div class="panel">
+                    <div class="panel-header">
+                        <div>
+                            <p class="eyebrow">Summary</p>
+                            <h2>Monthly overview</h2>
                         </div>
                     </div>
-                <!-- </div> -->
-            
-            
-
-                <!-- ================= Settings and Other Pages  ================ -->
-                <div class="recentCustomers">
-                    <div class="cardHeader">
-                        <h2>Settings and Pages </h2>
-                    </div>
-
-                    <table>
-                        <tr onclick="window.location.href='file:///home/predator/Documents/hbms/templates/category.html'">
-                            <td width="60px">
-                                <div class="imgBx"><ion-icon name="git-compare"></ion-icon></div>
-                            </td>
-                            <td>
-                                <h4>Categories <br> <span>Create or Edit</span></h4>
-                            </td>
-                        </tr>
-                        <tr onclick="window.location.href='file:///home/predator/Documents/hbms/templates/units.html'">
-                            <td width="60px">
-                                <span class="icon">
-                                    <ion-icon name="logo-steam"></ion-icon>
-                                </span>
-                                <!-- <div class="imgBx"><img src="assets/imgs/customer01.jpg" alt=""></div> -->
-                            </td>
-                            <td>
-                                <h4>Units <br> <span>Create Or Edit</span></h4>
-                            </td>
-                        </tr>
-
-                        <tr onclick="window.location.href='file:///home/predator/Documents/hbms/templates/roles.html'">
-                            <td width="60px">
-                                <div class="imgBx"><ion-icon name="link"></ion-icon></div>
-                            </td>
-                            <td>
-                                <h4>Roles <br> <span>Create OR Edit</span></h4>
-                            </td>
-                        </tr>
-
-                        <tr onclick="window.location.href='file:///home/predator/Documents/hbms/templates/products.html'">
-                            <td width="60px">
-                                <div class="imgBx"><ion-icon name="cart"></ion-icon></div>
-                            </td>
-                            <td>
-                                <h4>Products<br> <span>Create</span></h4>
-                            </td>
-                        </tr>
-
-                        <tr onclick="window.location.href='file:///home/predator/Documents/hbms/templates/productSales.html'">
-                            <td width="60px">
-                                <div class="imgBx"><ion-icon name="analytics"></ion-icon></div>
-                            </td>
-                            <td>
-                                <h4>ProductSales<br> <span>View  </span></h4>
-                            </td>
-                        </tr>
-
-                        <tr onclick="window.location.href='file:///home/predator/Documents/hbms/templates/credits.html'">
-                            <td width="60px">
-                                <div class="imgBx"><ion-icon name="cash"></ion-icon></div>
-                            </td>
-                            <td>
-                                <h4>creditor <br> <span>view AND Edit</span></h4>
-                            </td>
-                        </tr>
-
-                        <tr>
-                            <td width="60px">
-                                <div class="imgBx"><img src="assets/imgs/customer01.jpg" alt=""></div>
-                            </td>
-                            <td>
-                                <h4>David <br> <span>Italy</span></h4>
-                            </td>
-                        </tr>
-
-                        <tr>
-                            <td width="60px">
-                                <div class="imgBx"><img src="assets/imgs/customer02.jpg" alt=""></div>
-                            </td>
-                            <td>
-                                <h4>Amit <br> <span>India</span></h4>
-                            </td>
-                        </tr>
-                    </table>
+                    <div id="monthlyOverview" class="overview-list"></div>
                 </div>
-            </div>
-        </div>
+
+                <div class="panel">
+                    <div class="panel-header">
+                        <div>
+                            <p class="eyebrow">Finance</p>
+                            <h2>Daily summary</h2>
+                        </div>
+                    </div>
+                    <div class="summary-list">
+                        <div class="summary-row">
+                            <span>Total sales</span>
+                            <strong id="summaryTotalSales">UGX 0</strong>
+                        </div>
+                        <div class="summary-row">
+                            <span>Total expenses</span>
+                            <strong id="summaryTotalExpenses">UGX 0</strong>
+                        </div>
+                        <div class="summary-row">
+                            <span>Monthly profit</span>
+                            <strong id="summaryMonthlyProfit">UGX 0</strong>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
     </div>
 
-    <!-- =========== Scripts =========  -->
-    <script src="../static/ADMIN.js"></script>
-
-    <!-- ====== ionicons ======= -->
-    <script type="module" src="https://unpkg.com/ionicons@5.5.2/dist/ionicons/ionicons.esm.js"></script>
-    <script nomodule src="https://unpkg.com/ionicons@5.5.2/dist/ionicons/ionicons.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="../static/admindashboard.js"></script>
 </body>
 
 </html>
