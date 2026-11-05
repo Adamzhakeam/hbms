@@ -594,6 +594,73 @@ def handleAddSale():
     
     return jsonify(saleValidationResponse)
 
+@app.route('/setCashDrawerSettings', methods=['POST'])
+@token_required(['ADMIN','MANAGER'])
+def handleSetCashDrawerSettings():
+    from db import setCashDrawerSettings
+    payload = request.get_json() or {}
+
+    if not payload:
+        return jsonify({'status': False, 'log': 'Cash drawer settings are required'}), 400
+
+    if 'morning' not in payload and 'evening' not in payload:
+        return jsonify({'status': False, 'log': 'Provide the morning and/or evening time ranges'}), 400
+
+    response = setCashDrawerSettings(payload, request.user['user_name'])
+    return jsonify(response)
+
+
+@app.route('/fetchCashDrawerSettings', methods=['POST'])
+@token_required(['ADMIN','MANAGER','user'])
+def handleFetchCashDrawerSettings():
+    from db import getCashDrawerSettings
+    return jsonify(getCashDrawerSettings())
+
+
+@app.route('/openCashDrawer', methods=['POST'])
+@token_required(['ADMIN','MANAGER','user'])
+def handleOpenCashDrawer():
+    from db import addOpeningBalanceToCashdrawer
+    payload = request.get_json() or {}
+
+    if 'openingBalance' not in payload or payload['openingBalance'] is None:
+        return jsonify({'status': False, 'log': 'openingBalance is required'}), 400
+
+    payload['userName'] = request.user['user_name']
+    return jsonify(addOpeningBalanceToCashdrawer(payload))
+
+
+@app.route('/closeCashDrawer', methods=['POST'])
+@token_required(['ADMIN','MANAGER','user'])
+def handleCloseCashDrawer():
+    from db import addClosingBalance
+    payload = request.get_json() or {}
+
+    if 'closingBalance' not in payload or payload['closingBalance'] is None:
+        return jsonify({'status': False, 'log': 'closingBalance is required'}), 400
+
+    payload['userName'] = request.user['user_name']
+    return jsonify(addClosingBalance(payload))
+
+
+@app.route('/fetchCashDrawerEntries', methods=['POST'])
+@token_required(['ADMIN','MANAGER','user'])
+def handleFetchCashDrawerEntries():
+    from db import fetchCashDrawerEntries
+    payload = request.get_json() or {}
+
+    page = payload.get('page', 1)
+    limit = payload.get('limit', 5)
+    dateFrom = payload.get('dateFrom')
+    dateTo = payload.get('dateTo')
+
+    try:
+        response = fetchCashDrawerEntries(page=page, limit=limit, dateFrom=dateFrom, dateTo=dateTo)
+        return jsonify(response)
+    except Exception as exc:
+        return jsonify({'status': False, 'log': str(exc)}), 400
+
+
 @app.route('/fetchAllSales', methods=['POST'])
 
 def handleFetchAllSales():

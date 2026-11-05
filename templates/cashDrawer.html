@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Cash Drawer Reconciliation</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="../static/cashDrawer.css" />
+  </head>
+  <body>
+    <div class="cash-shell">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">Operations</p>
+          <h1>Cash drawer reconciliation</h1>
+        </div>
+
+        <div class="header-actions">
+          <button class="ghost-btn" type="button" id="dashboardBtn">Dashboard</button>
+          <button class="danger-btn" type="button" id="logoutBtn">Logout</button>
+        </div>
+      </header>
+
+      <main class="content-grid">
+        <section class="panel">
+          <div class="panel-header">
+            <div>
+              <p class="eyebrow">Opening</p>
+              <h2>Opening cash</h2>
+            </div>
+          </div>
+
+          <form id="openingForm" class="stack-form">
+            <div class="form-group">
+              <label for="openingBalance">Opening balance</label>
+              <input
+                type="number"
+                id="openingBalance"
+                name="openingBalance"
+                min="0"
+                step="0.01"
+                placeholder="Enter amount in drawer"
+                required
+              />
+            </div>
+
+            <button type="submit" class="primary-btn">Save opening balance</button>
+          </form>
+        </section>
+
+        <section class="panel">
+          <div class="panel-header">
+            <div>
+              <p class="eyebrow">Closing</p>
+              <h2>Closing cash</h2>
+            </div>
+          </div>
+
+          <form id="closingForm" class="stack-form">
+            <div class="form-group">
+              <label for="closingBalance">Closing balance</label>
+              <input
+                type="number"
+                id="closingBalance"
+                name="closingBalance"
+                min="0"
+                step="0.01"
+                placeholder="Enter amount in drawer"
+                required
+              />
+            </div>
+
+            <button type="submit" class="primary-btn success-btn">Save closing balance</button>
+          </form>
+        </section>
+
+        <section class="panel settings-panel hidden" id="settingsPanel">
+          <div class="panel-header">
+            <div>
+              <p class="eyebrow">Admin / Manager</p>
+              <h2>Cash drawer time settings</h2>
+            </div>
+          </div>
+
+          <form id="settingsForm" class="stack-form">
+            <div class="form-group">
+              <label for="morningRange">Morning window</label>
+              <input
+                type="text"
+                id="morningRange"
+                name="morningRange"
+                placeholder="Example: 07:00-09:00"
+                required
+              />
+            </div>
+
+            <div class="form-group">
+              <label for="eveningRange">Evening window</label>
+              <input
+                type="text"
+                id="eveningRange"
+                name="eveningRange"
+                placeholder="Example: 18:00-21:00"
+                required
+              />
+            </div>
+
+            <button type="submit" class="primary-btn">Update time windows</button>
+          </form>
+        </section>
+
+        <section class="panel table-panel">
+          <div class="panel-header history-header">
+            <div>
+              <p class="eyebrow">History</p>
+              <h2>Saved balances</h2>
+            </div>
+          </div>
+
+          <div class="filter-controls">
+            <div class="form-group inline-field">
+              <label for="dateFromFilter">From</label>
+              <input type="date" id="dateFromFilter" />
+            </div>
+
+            <div class="form-group inline-field">
+              <label for="dateToFilter">To</label>
+              <input type="date" id="dateToFilter" />
+            </div>
+
+            <div class="inline-actions">
+              <button type="button" id="applyDateFilter" class="primary-btn small-btn">Apply</button>
+              <button type="button" id="resetDateFilter" class="ghost-btn small-btn">Reset</button>
+            </div>
+          </div>
+
+          <div class="table-wrapper">
+            <table class="cash-table">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Opening</th>
+                  <th>Opened by</th>
+                  <th>Closing</th>
+                  <th>Closed by</th>
+                  <th>Status</th>
+                  <th>Time</th>
+                </tr>
+              </thead>
+              <tbody id="cashDrawerTableBody"></tbody>
+            </table>
+          </div>
+
+          <div class="pagination-row">
+            <button type="button" id="prevPageBtn" class="ghost-btn small-btn" disabled>Previous</button>
+            <span id="pageInfoText" class="page-indicator">Page 1</span>
+            <button type="button" id="nextPageBtn" class="primary-btn small-btn">Next page</button>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <div id="backdrop" class="backdrop hidden" aria-modal="true" role="dialog" aria-labelledby="backdropTitle">
+      <div class="backdrop-card">
+        <div class="backdrop-icon" id="backdropIcon">!</div>
+        <h3 id="backdropTitle">Notice</h3>
+        <p id="backdropMessage">Something went wrong.</p>
+        <button id="closeBackdropBtn" class="primary-btn" type="button">Close</button>
+      </div>
+    </div>
+
+    <script src="../static/cashDrawer.js"></script>
+  </body>
+</html>

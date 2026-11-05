@@ -49,6 +49,13 @@ const modules = [
     type: 'Sales'
   },
   {
+    title: 'Cash drawer',
+    description: 'Record opening and closing cash amounts within the configured time windows.',
+    icon: 'local_atm',
+    href: '/templates/cashDrawer.html',
+    type: 'Finance'
+  },
+  {
     title: 'Sales details',
     description: 'View revenue details, transaction logs, and records.',
     icon: 'receipt_long',

@@ -19,6 +19,7 @@
 '''
 import kisa_utils as kutils
 import os
+from datetime import datetime
 # ----- below is code to handle products-----
 '''
     this is module is responsible for handling the insertion of information about 
@@ -1918,25 +1919,254 @@ def setVerificationStatus(ticketDetails:dict)->dict:
 # def setTiredDiscount()          
 
 # ----- the code below is responsible for handling cashdrawer reconciliation-------
-def addOpeningBalanceToCashdrawer(openingDetails:dict)->dict:
+def parseCashDrawerRange(rawRange: str):
     '''
-        the expected keys for this function are 'entryId','timestamp','cashDrawerId','openingBalance'
-        ,'closingBalance','openingBalance','others'
+        Accepts values like '7:00 AM - 9:00 AM', '07:00-09:00', '18:00-21:00'.
+        Returns a normalized dictionary with start/end times in 24-hour format.
     '''
-    entryId = 'entryId'+kutils.codes.new()
-    timestamp = kutils.dates.currentTimestamp()
-    date = kutils.dates.today()
-    cashDrawerId = 'cashDrawerId'+kutils.codes.new()
+    if not rawRange:
+        raise ValueError('Cash drawer range is required')
+
+    text = str(rawRange).strip().lower().replace(' to ', '-')
+    if '-' not in text:
+        raise ValueError('Cash drawer range must use the format 07:00-09:00 or 18:00-21:00')
+
+    rawStart, rawEnd = [part.strip() for part in text.split('-', 1)]
+
+    def parseClock(value):
+        cleaned = value.strip().replace('am', '').replace('pm', '').replace(' ', '')
+        for fmt in ('%H:%M', '%I:%M', '%H', '%I'):
+            try:
+                parsed = datetime.strptime(cleaned, fmt)
+                return parsed.strftime('%H:%M')
+            except ValueError:
+                continue
+        raise ValueError(f'Invalid time value: {value}')
+
+    startTime = parseClock(rawStart)
+    endTime = parseClock(rawEnd)
+    return {'start': startTime, 'end': endTime, 'rangeText': f'{startTime}-{endTime}'}
+
+
+def isCurrentTimeWithinRange(rawRange: str) -> bool:
+    '''
+        Returns whether the current time is inside the supplied time range.
+    '''
+    normalized = parseCashDrawerRange(rawRange)
+    now = datetime.now().strftime('%H:%M')
+    start = normalized['start']
+    end = normalized['end']
+
+    if start <= end:
+        return start <= now <= end
+    return now >= start or now <= end
+
+
+def getCashDrawerSettings()->dict:
+    '''
+        Fetch the configured morning and evening ranges for cash drawer reconciliation.
+    '''
     dbPath = kutils.config.getValue('bmsDb/dbPath')
     table = kutils.config.getValue('bmsDb/tables')
-    closingBalance = 0
-    
-    with kutils.db.Api(dbPath,table,readonly=False) as db:
-        insertionResponse = db.insert('cashDrawer',
-                                      [entryId,timestamp,date,cashDrawerId,openingDetails['openingBalance'],
-                                       openingBalance['userName'],closingBalance,'notClosed','00-00-00',{}])
-        return insertionResponse
-    
+    with kutils.db.Api(dbPath, table, readonly=True) as db:
+        settings = db.fetch(
+            'cashDrawerSettings',
+            ['period','rangeStart','rangeEnd','rangeText','updatedBy'],
+            '1=1',
+            [],
+            limit=10,
+            returnDicts=True,
+            returnNamespaces=False,
+            parseJson=False,
+            returnGenerator=False
+        )
+
+    result = {}
+    for entry in settings:
+        result[entry['period']] = {
+            'start': entry['rangeStart'],
+            'end': entry['rangeEnd'],
+            'rangeText': entry['rangeText'],
+            'updatedBy': entry['updatedBy']
+        }
+
+    return {'status': True, 'log': result}
+
+
+def setCashDrawerSettings(settings: dict, updatedBy: str) -> dict:
+    '''
+        Expects values like {'morning': '07:00-09:00', 'evening': '18:00-21:00'}.
+    '''
+    dbPath = kutils.config.getValue('bmsDb/dbPath')
+    table = kutils.config.getValue('bmsDb/tables')
+    timestamp = kutils.dates.currentTimestamp()
+
+    if not settings:
+        return {'status': False, 'log': 'No cash drawer settings were provided'}
+
+    for period in ('morning', 'evening'):
+        if period not in settings:
+            continue
+
+        try:
+            normalized = parseCashDrawerRange(settings[period])
+        except ValueError as exc:
+            return {'status': False, 'log': str(exc)}
+
+        with kutils.db.Api(dbPath, table, readonly=False) as db:
+            existing = db.fetch(
+                'cashDrawerSettings',
+                ['*'],
+                'period = ?',
+                [period],
+                limit=1,
+                returnDicts=True,
+                returnNamespaces=False,
+                parseJson=False,
+                returnGenerator=False
+            )
+
+            if existing:
+                db.update(
+                    'cashDrawerSettings',
+                    ['rangeStart', 'rangeEnd', 'rangeText', 'updatedBy', 'timestamp'],
+                    [normalized['start'], normalized['end'], normalized['rangeText'], updatedBy, timestamp],
+                    'period = ?',
+                    [period]
+                )
+            else:
+                db.insert(
+                    'cashDrawerSettings',
+                    [
+                        'entryId' + kutils.codes.new(),
+                        timestamp,
+                        'settingId' + kutils.codes.new(),
+                        period,
+                        normalized['start'],
+                        normalized['end'],
+                        normalized['rangeText'],
+                        updatedBy,
+                        {}
+                    ]
+                )
+
+    return {'status': True, 'log': 'Cash drawer time settings updated successfully'}
+
+
+def addOpeningBalanceToCashdrawer(openingDetails:dict)->dict:
+    '''
+        the expected keys for this function are 'openingBalance' and 'userName'
+    '''
+    dbPath = kutils.config.getValue('bmsDb/dbPath')
+    table = kutils.config.getValue('bmsDb/tables')
+    today = kutils.dates.today()
+    timestamp = kutils.dates.currentTimestamp()
+
+    settingsResult = getCashDrawerSettings()
+    if not settingsResult['status'] or 'morning' not in settingsResult['log']:
+        return {'status': False, 'log': 'Morning cash drawer timing has not been configured yet'}
+
+    if not isCurrentTimeWithinRange(settingsResult['log']['morning']['rangeText']):
+        return {
+            'status': False,
+            'log': f'Morning cash drawer opening is only allowed between {settingsResult["log"]["morning"]["rangeText"]}'
+        }
+
+    with kutils.db.Api(dbPath, table, readonly=False) as db:
+        existing = db.fetch(
+            'cashDrawer',
+            ['*'],
+            'date = ?',
+            [today],
+            limit=1,
+            returnDicts=True,
+            returnNamespaces=False,
+            parseJson=False,
+            returnGenerator=False
+        )
+
+        if existing:
+            response = db.update(
+                'cashDrawer',
+                ['openingBalance', 'openingBalanceBy', 'openingTime', 'status'],
+                [openingDetails['openingBalance'], openingDetails['userName'], timestamp, 'open'],
+                'date = ?',
+                [today]
+            )
+            return {'status': True, 'log': response}
+
+        response = db.insert(
+            'cashDrawer',
+            [
+                'entryId' + kutils.codes.new(),
+                timestamp,
+                today,
+                'cashDrawerId' + kutils.codes.new(),
+                openingDetails['openingBalance'],
+                openingDetails['userName'],
+                timestamp,
+                0,
+                '',
+                '',
+                'open',
+                {}
+            ]
+        )
+        return {'status': True, 'log': response}
+
+
+def fetchCashDrawerEntries(page:int=1, limit:int=5, dateFrom:str=None, dateTo:str=None)->dict:
+    '''
+        Fetch cash drawer entries with optional date filtering and pagination.
+        Maximum rows per page is 5.
+    '''
+    dbPath = kutils.config.getValue('bmsDb/dbPath')
+    table = kutils.config.getValue('bmsDb/tables')
+    safeLimit = max(1, int(limit or 5))
+    safePage = max(1, int(page or 1))
+    filters = []
+    query = '1=1'
+
+    if dateFrom:
+        query += ' and date >= ?'
+        filters.append(dateFrom)
+
+    if dateTo:
+        query += ' and date <= ?'
+        filters.append(dateTo)
+
+    with kutils.db.Api(dbPath, table, readonly=True) as db:
+        allEntries = db.fetch(
+            'cashDrawer',
+            ['*'],
+            query,
+            filters,
+            limit=6000,
+            returnDicts=True,
+            returnNamespaces=False,
+            parseJson=False,
+            returnGenerator=False
+        )
+
+    total = len(allEntries)
+    totalPages = 1 if total == 0 else max(1, ((total - 1) // safeLimit) + 1)
+
+    if safePage > totalPages:
+        safePage = totalPages
+
+    startIndex = (safePage - 1) * safeLimit
+    pageEntries = allEntries[startIndex:startIndex + safeLimit]
+
+    return {
+        'status': True,
+        'log': pageEntries,
+        'page': safePage,
+        'total': total,
+        'totalPages': totalPages,
+        'limit': safeLimit
+    }
+
+
 def fetchCashDrawerByDate()->dict:
     '''
         this function is responsible for fetching  cashDrawer by details
@@ -1951,24 +2181,51 @@ def fetchCashDrawerByDate()->dict:
                                  returnDicts=True,returnNamespaces=False,parseJson=False,returnGenerator=False)
     return fetchResponse
         
-    
-def  addClosingBalance(closingDetails:dict)->dict:
+
+def addClosingBalance(closingDetails:dict)->dict:
     '''
-        this function  is responsible for updating the closing balance of the cashDrawer
+        this function is responsible for updating the closing balance of the cashDrawer
         @param:'closingBalance','userName
-    '''  
+    '''
     dbPath = kutils.config.getValue('bmsDb/dbPath')
     table = kutils.config.getValue('bmsDb/tables')
     timestamp = kutils.dates.currentTimestamp()
-    date = kutils.dates.today()
-    fetchResponse = fetchCashDrawerByDate()
-    # dictToUpdate = fetchResponse[0]['others']
-    # dictToUpdate = {'closingBalanceBy':closingDetails['userName'],'timeOfClosing':timestamp}
+    today = kutils.dates.today()
+
+    settingsResult = getCashDrawerSettings()
+    if not settingsResult['status'] or 'evening' not in settingsResult['log']:
+        return {'status': False, 'log': 'Evening cash drawer timing has not been configured yet'}
+
+    if not isCurrentTimeWithinRange(settingsResult['log']['evening']['rangeText']):
+        return {
+            'status': False,
+            'log': f'Evening cash drawer closing is only allowed between {settingsResult["log"]["evening"]["rangeText"]}'
+        }
+
     with kutils.db.Api(dbPath,table,readonly=False) as db:
-        updateResponse = db.update('cashDrawer',['closingBalance','closingBalanceBy','closingTime'],
-                                   [closingDetails['closingBalance'],closingDetails['userName'],timestamp],
-                                   'date=?',[date])
-    return updateResponse
+        existing = db.fetch(
+            'cashDrawer',
+            ['*'],
+            'date=?',
+            [today],
+            limit=1,
+            returnDicts=True,
+            returnNamespaces=False,
+            parseJson=False,
+            returnGenerator=False
+        )
+
+        if not existing:
+            return {'status': False, 'log': 'Open cash drawer entry for today has not been created yet'}
+
+        updateResponse = db.update(
+            'cashDrawer',
+            ['closingBalance', 'closingBalanceBy', 'closingTime', 'status'],
+            [closingDetails['closingBalance'], closingDetails['userName'], timestamp, 'closed'],
+            'date=?',
+            [today]
+        )
+    return {'status': True, 'log': updateResponse}
     
 
     
@@ -2106,11 +2363,24 @@ def init():
                                 cashDrawerId        varchar(32) not null,
                                 openingBalance      integer(32) not null,
                                 openingBalanceBy    varchar(32) not null,
+                                openingTime         varchar(32) not null,
                                 closingBalance      integer(32) not null,
                                 closingBalanceBy    varchar(32) not null,
                                 closingTime         varchar(32) not null,
+                                status              varchar(32) not null,
                                 others              json
-                ''' ,
+                ''',
+                'cashDrawerSettings':'''
+                                entryId             varchar(32) not null,
+                                timestamp           varchar(32) not null,
+                                settingId           varchar(32) not null,
+                                period              varchar(32) UNIQUE not null,
+                                rangeStart          varchar(32) not null,
+                                rangeEnd            varchar(32) not null,
+                                rangeText           varchar(64) not null,
+                                updatedBy           varchar(32) not null,
+                                others              json
+                ''',
                 'tickets':'''
                                 ticketId    varchar(32) not null,
                                 ticket      varchar(32) not null,
@@ -2255,7 +2525,7 @@ if __name__ == "__main__":
     # print(addOpeningBalanceToCashdrawer(openingBalance)) 
     # print(fetchCashDrawerByDate())
     # print(addClosingBalance(closingDetails))
-    # print(createTables())
+    print(createTables())
     # print(addExpenseToDb(expense))
     # print(fetchExpensesFromDb())
     # print(fetchSpecificExpenseByDate(expense2))
