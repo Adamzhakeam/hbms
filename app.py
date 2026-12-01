@@ -513,6 +513,22 @@ def handleFetchAllProducts():
     
     return jsonify(response)
 
+
+@app.route('/searchProducts', methods=['POST'])
+def handleSearchProducts():
+    from db import ensureProductSearchIndex, fetchProductSuggestions
+
+    payload = request.get_json(silent=True) or {}
+    if not isinstance(payload, dict):
+        return jsonify({'status': False, 'log': 'Search payload must be an object.'}), 400
+    searchTerm = payload.get('query', '')
+    if not isinstance(searchTerm, str):
+        return jsonify({'status': False, 'log': 'Search query must be text.'}), 400
+
+    ensureProductSearchIndex()
+    return jsonify(fetchProductSuggestions(searchTerm))
+
+
 @app.route('/fetchAllProductsWithWarningStock', methods=['POST'])
 
 def handleFetchAllProductsWithWarningStock():

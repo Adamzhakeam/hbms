@@ -11,6 +11,8 @@ document.addEventListener("DOMContentLoaded", () => {
   const homeButton = document.getElementById("homeButton");
   const logoutButton = document.getElementById("logoutButton");
   const productSearch = document.getElementById("productSearch");
+  const productSearchContainer = document.getElementById("productSearchContainer");
+  const productSuggestions = document.getElementById("productSuggestions");
   const productDropdown = document.getElementById("productDropdown");
   const quantityInput = document.getElementById("quantity");
   const saleUnitGroup = document.getElementById("saleUnitGroup");
@@ -68,6 +70,19 @@ document.addEventListener("DOMContentLoaded", () => {
 
   let products = [];
   let selectedProducts = [];
+  let suggestionProducts = [];
+  let highlightedSuggestion = -1;
+  let suggestionTimer;
+  let suggestionRequestId = 0;
+  let suggestionController;
+  let enterAfterSuggestionsLoad = false;
+  const PRODUCT_SEARCH_MIN_CHARS = Math.max(1, Number(productSearch.dataset.minChars) || 2);
+  const PRODUCT_SEARCH_DEBOUNCE_MS = 250;
+  const LOW_STOCK_THRESHOLD = 5;
+
+  function normalizeProductSearch(value) {
+    return String(value || '').toLocaleLowerCase().replace(/\s+/g, '');
+  }
 
   function isSplittable(product) {
     return Boolean(Number(product && product.isSplittable));
@@ -214,7 +229,7 @@ document.addEventListener("DOMContentLoaded", () => {
       })
       .then(data => {
         if (data && data.status) {
-          products = data.log;
+          mergeProducts(data.log);
           populateProductDropdown(products);
         } else {
           showNotice("Product load failed", data ? data.log : 'Unable to load products.', 'error');
@@ -226,12 +241,329 @@ document.addEventListener("DOMContentLoaded", () => {
       });
   }
 
-  productSearch.addEventListener("input", () => {
-    const searchTerm = productSearch.value.toLowerCase();
-    const filteredProducts = products.filter(product =>
-      product.productName.toLowerCase().includes(searchTerm)
+  function closeProductSuggestions() {
+    clearTimeout(suggestionTimer);
+    suggestionRequestId += 1;
+    if (suggestionController) suggestionController.abort();
+    suggestionController = null;
+    enterAfterSuggestionsLoad = false;
+    productSuggestions.hidden = true;
+    productSuggestions.innerHTML = "";
+    productSearch.setAttribute("aria-expanded", "false");
+    productSearch.removeAttribute("aria-activedescendant");
+    highlightedSuggestion = -1;
+  }
+
+  function showSuggestionMessage(message, loading = false) {
+    productSuggestions.innerHTML = "";
+    const status = document.createElement("div");
+    status.className = loading
+      ? "suggestion-message suggestion-loading"
+      : "suggestion-message";
+    if (loading) {
+      const spinner = document.createElement("span");
+      spinner.className = "suggestion-spinner";
+      spinner.setAttribute("aria-hidden", "true");
+      status.appendChild(spinner);
+    }
+    status.appendChild(document.createTextNode(message));
+    productSuggestions.appendChild(status);
+    productSuggestions.hidden = false;
+    productSearch.setAttribute("aria-expanded", "true");
+  }
+
+  function appendHighlightedName(target, name, query) {
+    const originalName = String(name);
+    const terms = String(query || '').trim().split(/\s+/).filter(Boolean);
+    if (!terms.length) {
+      target.textContent = originalName;
+      return;
+    }
+    const expression = new RegExp(
+      terms.map(term => term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s+'),
+      'ig'
     );
-    populateProductDropdown(filteredProducts);
+    const match = expression.exec(originalName);
+    if (match) {
+      target.appendChild(document.createTextNode(originalName.slice(0, match.index)));
+      const highlight = document.createElement("mark");
+      highlight.textContent = match[0];
+      target.appendChild(highlight);
+      target.appendChild(document.createTextNode(originalName.slice(match.index + match[0].length)));
+      return;
+    }
+
+    const normalizedName = originalName.toLocaleLowerCase().replace(/\s+/g, '');
+    const normalizedQuery = normalizeProductSearch(query);
+    const normalizedStart = normalizedName.indexOf(normalizedQuery);
+    if (normalizedStart === -1) {
+      target.textContent = originalName;
+      return;
+    }
+    const characterPositions = [];
+    let originalIndex = 0;
+    for (const character of originalName) {
+      if (!/\s/.test(character)) {
+        for (let offset = 0; offset < character.length; offset += 1) {
+          characterPositions.push(originalIndex + offset);
+        }
+      }
+      originalIndex += character.length;
+    }
+    const start = characterPositions[normalizedStart];
+    const end = characterPositions[normalizedStart + normalizedQuery.length - 1] + 1;
+    target.appendChild(document.createTextNode(originalName.slice(0, start)));
+    const highlight = document.createElement("mark");
+    highlight.textContent = originalName.slice(start, end);
+    target.appendChild(highlight);
+    target.appendChild(document.createTextNode(originalName.slice(end)));
+  }
+
+  function suggestionStock(product) {
+    const quantity = Math.max(0, Number(product.productQuantity) || 0);
+    if (isSplittable(product) && Number(product.tabletsPerStrip) > 0) {
+      const perStrip = Number(product.tabletsPerStrip);
+      return `${Math.floor(quantity / perStrip)} strips + ${quantity % perStrip} tablets`;
+    }
+    return `${quantity} available`;
+  }
+
+  function renderProductSuggestions(items, query) {
+    suggestionProducts = items;
+    highlightedSuggestion = items.length ? 0 : -1;
+    productSuggestions.innerHTML = "";
+
+    if (!items.length) {
+      showSuggestionMessage("No products found");
+      return;
+    }
+
+    items.forEach((product, index) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "product-suggestion";
+      button.id = `product-suggestion-${index}`;
+      button.setAttribute("role", "option");
+      button.setAttribute("aria-selected", index === highlightedSuggestion ? "true" : "false");
+      button.dataset.productId = product.productId;
+
+      const quantity = Math.max(0, Number(product.productQuantity) || 0);
+      const isOutOfStock = quantity <= 0;
+      if (isOutOfStock) button.classList.add("out-of-stock");
+
+      const heading = document.createElement("span");
+      heading.className = "suggestion-heading";
+      const name = document.createElement("span");
+      name.className = "suggestion-name";
+      appendHighlightedName(name, product.productName || '', query);
+      const price = document.createElement("span");
+      price.className = "suggestion-price";
+      price.textContent = isSplittable(product)
+        ? `Strip UGX ${formatNumber(product.stripPrice)} · Tablet UGX ${formatNumber(product.tabletPrice)}`
+        : `UGX ${formatNumber(product.productSalePrice)}`;
+      heading.append(name, price);
+
+      const details = document.createElement("span");
+      details.className = "suggestion-details";
+      const formDetails = [product.productCategory, product.units].filter(Boolean).join(" · ");
+      if (formDetails) {
+        const form = document.createElement("span");
+        form.textContent = formDetails;
+        details.appendChild(form);
+      }
+      const stock = document.createElement("span");
+      stock.textContent = suggestionStock(product);
+      details.appendChild(stock);
+
+      if (isOutOfStock || quantity <= LOW_STOCK_THRESHOLD) {
+        const status = document.createElement("span");
+        status.className = `suggestion-status ${isOutOfStock ? "out" : "low"}`;
+        status.textContent = isOutOfStock ? "Out of stock" : "Low stock";
+        details.appendChild(status);
+      }
+
+      button.append(heading, details);
+      productSuggestions.appendChild(button);
+    });
+
+    productSuggestions.hidden = false;
+    productSearch.setAttribute("aria-expanded", "true");
+    productSearch.setAttribute("aria-activedescendant", "product-suggestion-0");
+  }
+
+  function setHighlightedSuggestion(index) {
+    if (!suggestionProducts.length) return;
+    highlightedSuggestion = (index + suggestionProducts.length) % suggestionProducts.length;
+    Array.from(productSuggestions.querySelectorAll(".product-suggestion")).forEach((item, itemIndex) => {
+      const selected = itemIndex === highlightedSuggestion;
+      item.setAttribute("aria-selected", selected ? "true" : "false");
+      if (selected) {
+        productSearch.setAttribute("aria-activedescendant", item.id);
+        item.scrollIntoView({ block: "nearest" });
+      }
+    });
+  }
+
+  function mergeProducts(items) {
+    items.forEach(item => {
+      const index = products.findIndex(product => product.productId === item.productId);
+      if (index === -1) products.push(item);
+      else products[index] = item;
+    });
+  }
+
+  function ensureProductOption(product) {
+    let option = Array.from(productDropdown.options)
+      .find(item => item.value === product.productId);
+    if (!option) {
+      option = document.createElement("option");
+      option.value = product.productId;
+      productDropdown.appendChild(option);
+    }
+    const price = isSplittable(product)
+      ? `${formatNumber(product.stripPrice)} / strip`
+      : formatNumber(product.productSalePrice);
+    option.textContent = `${product.productName} - ${price} - ${product.productCategory}`;
+    productDropdown.value = product.productId;
+  }
+
+  function selectProductSuggestion(product, barcodeScan = false) {
+    mergeProducts([product]);
+    ensureProductOption(product);
+    saleUnitGroup.hidden = !isSplittable(product);
+    quantityInput.value = "1";
+    if (isSplittable(product)) {
+      stockAvailable.textContent = `${formatAvailableStock(product, remainingStock(product))} in stock`;
+    } else {
+      stockAvailable.textContent = `${remainingStock(product)} available`;
+    }
+
+    if (!isSplittable(product) || barcodeScan) {
+      addProductToCart(product, 1, saleUnitTypeInput.value);
+    }
+
+    productSearch.value = "";
+    closeProductSuggestions();
+    productSearch.focus();
+  }
+
+  function requestProductSuggestions(query) {
+    const requestId = ++suggestionRequestId;
+    if (suggestionController) suggestionController.abort();
+    suggestionController = new AbortController();
+    const controller = suggestionController;
+    suggestionProducts = [];
+    highlightedSuggestion = -1;
+    showSuggestionMessage("Searching products...", true);
+
+    fetch("http://127.0.0.1:5000/searchProducts", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${token}`
+      },
+      body: JSON.stringify({ query }),
+      signal: controller.signal
+    })
+      .then(response => {
+        if (response.status === 401) {
+          showNotice("Session expired", "Your session has expired. Please log in again.", "error");
+          setTimeout(() => {
+            window.location.href = "../templates/index.html";
+          }, 1200);
+          return null;
+        }
+        if (!response.ok) throw new Error(`Product search failed (${response.status}).`);
+        return response.json();
+      })
+      .then(data => {
+        if (requestId !== suggestionRequestId || normalizeProductSearch(productSearch.value) !== normalizeProductSearch(query)) return;
+        if (!data) return;
+        if (!data.status) throw new Error(data.log || "Unable to search products.");
+
+        const results = Array.isArray(data.log) ? data.log : [];
+        mergeProducts(results);
+        populateProductDropdown(results);
+
+        // A scanner sends the full barcode in one burst; an exact barcode match bypasses manual selection.
+        const exactBarcode = results.find(product =>
+          normalizeProductSearch(product.barcode) === normalizeProductSearch(query)
+        );
+        if (exactBarcode) {
+          selectProductSuggestion(exactBarcode, true);
+          return;
+        }
+
+        renderProductSuggestions(results, query);
+        if (enterAfterSuggestionsLoad) {
+          enterAfterSuggestionsLoad = false;
+          if (suggestionProducts.length) {
+            selectProductSuggestion(suggestionProducts[0]);
+          }
+        }
+      })
+      .catch(error => {
+        if (error.name === "AbortError" || requestId !== suggestionRequestId) return;
+        console.error("Product search error:", error);
+        showSuggestionMessage("Unable to load product suggestions.");
+      });
+  }
+
+  productSearch.addEventListener("input", () => {
+    const query = productSearch.value.trim();
+    clearTimeout(suggestionTimer);
+    suggestionRequestId += 1;
+    if (suggestionController) suggestionController.abort();
+    suggestionProducts = [];
+    highlightedSuggestion = -1;
+    productSuggestions.hidden = true;
+    productSearch.setAttribute("aria-expanded", "false");
+    productSearch.removeAttribute("aria-activedescendant");
+
+    if (normalizeProductSearch(query).length < PRODUCT_SEARCH_MIN_CHARS) {
+      populateProductDropdown(products);
+      closeProductSuggestions();
+      return;
+    }
+
+    // Debounce network searches, then discard any response whose request ID or query is no longer current.
+    suggestionTimer = setTimeout(() => requestProductSuggestions(query), PRODUCT_SEARCH_DEBOUNCE_MS);
+  });
+
+  productSearch.addEventListener("keydown", event => {
+    if (event.key === "ArrowDown" && !productSuggestions.hidden) {
+      event.preventDefault();
+      setHighlightedSuggestion(highlightedSuggestion + 1);
+    } else if (event.key === "ArrowUp" && !productSuggestions.hidden) {
+      event.preventDefault();
+      setHighlightedSuggestion(highlightedSuggestion - 1);
+    } else if (event.key === "Escape") {
+      closeProductSuggestions();
+    } else if (event.key === "Enter") {
+      event.preventDefault();
+      if (!productSuggestions.hidden && highlightedSuggestion >= 0) {
+        selectProductSuggestion(suggestionProducts[highlightedSuggestion]);
+      } else if (normalizeProductSearch(productSearch.value).length >= PRODUCT_SEARCH_MIN_CHARS) {
+        enterAfterSuggestionsLoad = true;
+        clearTimeout(suggestionTimer);
+        requestProductSuggestions(productSearch.value.trim());
+      }
+    }
+  });
+
+  productSuggestions.addEventListener("pointerdown", event => {
+    event.preventDefault();
+  });
+
+  productSuggestions.addEventListener("click", event => {
+    const button = event.target.closest(".product-suggestion");
+    if (!button) return;
+    const product = suggestionProducts.find(item => item.productId === button.dataset.productId);
+    if (product) selectProductSuggestion(product);
+  });
+
+  document.addEventListener("pointerdown", event => {
+    if (!productSearchContainer.contains(event.target)) closeProductSuggestions();
   });
 
   productDropdown.addEventListener("change", () => {
@@ -251,14 +583,16 @@ document.addEventListener("DOMContentLoaded", () => {
   addProductButton.addEventListener("click", () => {
     const selectedProductId = productDropdown.value;
     const selectedProduct = products.find(product => product.productId === selectedProductId);
-    const quantity = Number(quantityInput.value);
+    addProductToCart(selectedProduct, Number(quantityInput.value), saleUnitTypeInput.value);
+  });
 
+  function addProductToCart(selectedProduct, quantity, selectedSaleUnitType = "single") {
     if (!selectedProduct || !Number.isInteger(quantity) || quantity <= 0) {
       showNotice("Invalid product", "Please select a valid product and quantity.", "error");
       return;
     }
 
-    const saleUnitType = isSplittable(selectedProduct) ? saleUnitTypeInput.value : "single";
+    const saleUnitType = isSplittable(selectedProduct) ? selectedSaleUnitType : "single";
     const stockQuantityDeduction = stockDeductionFor(selectedProduct, quantity, saleUnitType);
     const availableStock = remainingStock(selectedProduct);
     if (stockQuantityDeduction > availableStock) {
@@ -289,7 +623,7 @@ document.addEventListener("DOMContentLoaded", () => {
     updateGrandTotal();
     quantityInput.value = "";
     updateAvailableStockText();
-  });
+  }
 
   function updateSelectedProductsTable() {
     selectedProductsTable.innerHTML = "";

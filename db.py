@@ -19,9 +19,173 @@
 '''
 import kisa_utils as kutils
 import os
+import re
+import threading
 from datetime import datetime
 
 WALK_IN_CUSTOMER_ID = 'walk-in-customer'
+PRODUCT_SUGGESTION_LIMIT = 10
+_PRODUCT_SEARCH_INDEX_DATABASES = set()
+_PRODUCT_SEARCH_INDEX_LOCK = threading.Lock()
+
+
+def _normalized_product_search_expression(column):
+    return (
+        f"lower(replace(replace(replace(replace(COALESCE({column}, ''), ' ', ''), "
+        "char(9), ''), char(10), ''), char(13), ''))"
+    )
+
+
+def fetchProductSuggestions(searchTerm: str, limit: int = PRODUCT_SUGGESTION_LIMIT) -> dict:
+    """Find products by substring in name, generic name, barcode, or SKU."""
+    # Match the whitespace-free form stored in the trigram index.
+    query = re.sub(r'\s+', '', str(searchTerm or '').lower())
+    if not query:
+        return {'status': True, 'log': []}
+
+    resultLimit = max(1, min(int(limit), PRODUCT_SUGGESTION_LIMIT))
+    dbPath = kutils.config.getValue('bmsDb/dbPath')
+    dbTable = kutils.config.getValue('bmsDb/tables')
+    fields = (
+        'productId', 'productName', 'genericName', 'barcode', 'productCategory',
+        'productCostPrice', 'productSalePrice', 'productQuantity', 'units',
+        'productSerialNumber', 'unitType', 'isSplittable', 'tabletsPerStrip',
+        'stripPrice', 'tabletPrice', 'stripCostPrice'
+    )
+    indexColumns = (
+        'normalizedName', 'normalizedGenericName', 'normalizedBarcode', 'normalizedSku'
+    )
+    contains = ' OR '.join(f'instr({column}, ?) > 0' for column in indexColumns)
+    startsWith = ' '.join(
+        f'WHEN substr({column}, 1, length(?)) = ? THEN {rank}'
+        for rank, column in enumerate(indexColumns)
+    )
+    matchCondition = ''
+    parameters = []
+    if len(query) >= 3:
+        matchCondition = 'productSearchIndex MATCH ?'
+        parameters.append('"' + query.replace('"', '""') + '"')
+    searchCondition = f'{matchCondition} AND ' if matchCondition else ''
+    parameters.extend([query] * len(indexColumns))
+    parameters.append(query)
+    parameters.extend([value for _ in indexColumns for value in (query, query)])
+    parameters.append(resultLimit)
+
+    with kutils.db.Api(dbPath, dbTable, readonly=True) as db:
+        productColumns = {
+            row[1] for row in db.cursor.execute('PRAGMA table_info(products)').fetchall()
+        }
+        statusFilters = []
+        if 'isActive' in productColumns:
+            statusFilters.append('COALESCE(p.isActive, 1) = 1')
+        if 'is_active' in productColumns:
+            statusFilters.append('COALESCE(p.is_active, 1) = 1')
+        if 'isDeleted' in productColumns:
+            statusFilters.append('COALESCE(p.isDeleted, 0) = 0')
+        if 'is_deleted' in productColumns:
+            statusFilters.append('COALESCE(p.is_deleted, 0) = 0')
+        if 'deletedAt' in productColumns:
+            statusFilters.append('p.deletedAt IS NULL')
+        if 'deleted_at' in productColumns:
+            statusFilters.append('p.deleted_at IS NULL')
+        if 'status' in productColumns:
+            statusFilters.append("lower(COALESCE(p.status, 'active')) = 'active'")
+        filters = [f'{searchCondition}({contains})', *statusFilters]
+        products = db.cursor.execute(
+            f'''
+            SELECT {', '.join('p.' + field for field in fields)}
+            FROM productSearchIndex
+            JOIN products p ON p.productId = productSearchIndex.productId
+            WHERE {' AND '.join(filters)}
+            ORDER BY
+              CASE
+                WHEN {indexColumns[2]} = ? THEN -1
+                {startsWith}
+                ELSE 10
+              END,
+              p.productName COLLATE NOCASE
+            LIMIT ?
+            ''',
+            parameters
+        ).fetchall()
+        names = [column[0] for column in db.cursor.description]
+
+    return {
+        'status': True,
+        'log': [dict(zip(names, row)) for row in products]
+    }
+
+
+def _create_product_search_index(db):
+    """Keep a normalized trigram index current for fast substring suggestions."""
+    db.cursor.execute(
+        """
+        CREATE VIRTUAL TABLE IF NOT EXISTS productSearchIndex USING fts5(
+            productId UNINDEXED,
+            normalizedName,
+            normalizedGenericName,
+            normalizedBarcode,
+            normalizedSku,
+            tokenize='trigram'
+        )
+        """
+    )
+    for column, indexName in (
+        ('productName', 'idx_products_product_name'),
+        ('genericName', 'idx_products_generic_name'),
+        ('barcode', 'idx_products_barcode'),
+        ('productSerialNumber', 'idx_products_serial_number')
+    ):
+        db.cursor.execute(
+            f'CREATE INDEX IF NOT EXISTS {indexName} ON products ({column} COLLATE NOCASE)'
+        )
+
+    searchableColumns = ('productId', 'productName', 'genericName', 'barcode', 'productSerialNumber')
+    expressions = [
+        _normalized_product_search_expression(f'NEW.{column}')
+        for column in searchableColumns[1:]
+    ]
+    db.cursor.executescript(
+        f'''
+        CREATE TRIGGER IF NOT EXISTS products_search_insert
+        AFTER INSERT ON products
+        BEGIN
+            DELETE FROM productSearchIndex WHERE productId = NEW.productId;
+            INSERT INTO productSearchIndex
+            VALUES (NEW.productId, {', '.join(expressions)});
+        END;
+
+        CREATE TRIGGER IF NOT EXISTS products_search_update
+        AFTER UPDATE OF productId, productName, genericName, barcode, productSerialNumber ON products
+        BEGIN
+            DELETE FROM productSearchIndex WHERE productId = OLD.productId;
+            DELETE FROM productSearchIndex WHERE productId = NEW.productId;
+            INSERT INTO productSearchIndex
+            VALUES (NEW.productId, {', '.join(expressions)});
+        END;
+
+        CREATE TRIGGER IF NOT EXISTS products_search_delete
+        AFTER DELETE ON products
+        BEGIN
+            DELETE FROM productSearchIndex WHERE productId = OLD.productId;
+        END;
+        '''
+    )
+    hasIndexedProducts = db.cursor.execute(
+        'SELECT 1 FROM productSearchIndex LIMIT 1'
+    ).fetchone()
+    if not hasIndexedProducts:
+        db.cursor.execute(
+            f'''
+            INSERT INTO productSearchIndex
+            SELECT productId,
+                   {_normalized_product_search_expression('productName')},
+                   {_normalized_product_search_expression('genericName')},
+                   {_normalized_product_search_expression('barcode')},
+                   {_normalized_product_search_expression('productSerialNumber')}
+            FROM products
+            '''
+        )
 # ----- below is code to handle products-----
 '''
     this is module is responsible for handling the insertion of information about 
@@ -342,6 +506,7 @@ def createTables():
             for column, definition in additions.items():
                 if column not in columns:
                     db.cursor.execute(f'ALTER TABLE products ADD COLUMN {column} {definition}')
+            _create_product_search_index(db)
             walkInCustomer = db.fetch(
                 'customers',
                 ['customerId'],
@@ -366,8 +531,25 @@ def createTables():
                 if not seedResponse['status']:
                     return seedResponse
             db.db.commit()
+            _PRODUCT_SEARCH_INDEX_DATABASES.add(str(dbPath))
         print('>>>>>>>>>>>>>>tables didnt exist')
     return creationResponse
+
+
+def ensureProductSearchIndex():
+    """Initialize product-search columns and indexes once for the configured database."""
+    dbPath = kutils.config.getValue('bmsDb/dbPath')
+    databaseKey = str(dbPath)
+    if databaseKey in _PRODUCT_SEARCH_INDEX_DATABASES:
+        return
+
+    with _PRODUCT_SEARCH_INDEX_LOCK:
+        if databaseKey in _PRODUCT_SEARCH_INDEX_DATABASES:
+            return
+        response = createTables()
+        if not response.get('status'):
+            raise RuntimeError(response.get('log', 'Unable to initialize the product search index.'))
+        _PRODUCT_SEARCH_INDEX_DATABASES.add(databaseKey)
 
 
 # _______________the module below is responsible for handling SALES MODULE____
