@@ -4,6 +4,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const fetchSalesFromToBtn = document.getElementById('fetchSalesFromToBtn');
     const salesTableBody = document.getElementById('salesTableBody');
     const salesFilterDropdown = document.getElementById('salesFilterDropdown');
+    const customerTypeFilter = document.getElementById('customerTypeFilter');
     const totalExpectedAmountElem = document.getElementById('totalExpectedAmount');
     const totalAmountPaidElem = document.getElementById('totalAmountPaid');
     const backdrop = document.getElementById('backdrop');
@@ -22,6 +23,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const closeDateModalBtn = document.getElementById('closeDateModalBtn');
     const applyDateFilterBtn = document.getElementById('applyDateFilterBtn');
     let activeDateFilterMode = 'specific';
+    let currentSales = [];
 
     function formatMoney(value) {
         const amount = Number(value || 0);
@@ -164,8 +166,8 @@ document.addEventListener('DOMContentLoaded', () => {
         .then(response => response.json())
         .then(data => {
             if (data.status && Array.isArray(data.log)) {
-                displaySales(data.log);
-                calculateTotals(data.log);
+                currentSales = data.log;
+                renderFilteredSales();
             } else {
                 showBackdrop('Fetch failed', data.log || 'Unable to load sales.', 'error');
             }
@@ -176,11 +178,23 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
+    function renderFilteredSales() {
+        const customerFilter = customerTypeFilter.value;
+        const filteredSales = currentSales.filter((sale) => {
+            const isWalkIn = sale.isWalkIn === true || sale.soldTo === 'walk-in-customer';
+            return customerFilter === 'all'
+                || (customerFilter === 'walk-in' && isWalkIn)
+                || (customerFilter === 'registered' && !isWalkIn);
+        });
+        displaySales(filteredSales);
+        calculateTotals(filteredSales);
+    }
+
     function displaySales(sales) {
         salesTableBody.innerHTML = '';
 
         if (!Array.isArray(sales) || sales.length === 0) {
-            salesTableBody.innerHTML = '<tr><td colspan="6" class="empty-state">No sales found.</td></tr>';
+            salesTableBody.innerHTML = '<tr><td colspan="7" class="empty-state">No sales found.</td></tr>';
             return;
         }
 
@@ -190,6 +204,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const statusClass = paymentStatus.includes('paid') || paymentStatus.includes('completed') ? 'paid' : paymentStatus.includes('pending') || paymentStatus.includes('due') ? 'pending' : 'failed';
 
             row.innerHTML = `
+                <td>${sale.soldToName || (sale.isWalkIn ? 'Walk-in Customer' : 'Unknown Customer')}</td>
                 <td>${sale.soldBy || '—'}</td>
                 <td>${sale.numberOfItemsSold || 0}</td>
                 <td>${formatMoney(sale.grandTotal)}</td>
@@ -243,6 +258,8 @@ document.addEventListener('DOMContentLoaded', () => {
             fetchSales('http://127.0.0.1:5000/fetchAllSales');
         }
     });
+
+    customerTypeFilter.addEventListener('change', renderFilteredSales);
 
     fetchUserData();
     fetchSales('http://127.0.0.1:5000/fetchAllSales');

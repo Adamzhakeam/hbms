@@ -14,7 +14,9 @@ const endDate = document.getElementById('endDate');
 const closeDateModalBtn = document.getElementById('closeDateModalBtn');
 const cancelDateModalBtn = document.getElementById('cancelDateModalBtn');
 const applyDateFilterBtn = document.getElementById('applyDateFilterBtn');
+const customerTypeFilter = document.getElementById('customerTypeFilter');
 let activeDateMode = 'specific';
+let currentSalesReport = [];
 
 function showBackdrop(title, message, type = 'error') {
     backdropTitle.textContent = title;
@@ -114,7 +116,9 @@ function arrayToCsv(array) {
 
 function generateAndDisplayCsv(data) {
     if (!Array.isArray(data) || data.length === 0) {
-        showBackdrop('No data', 'No sales data available to generate a CSV report.', 'error');
+        reportResult.textContent = 'No sales data available for the selected filters.';
+        reportResult.classList.add('empty-state');
+        document.getElementById('downloadCsvBtn')?.remove();
         return;
     }
 
@@ -150,6 +154,16 @@ function downloadCsv(csvContent) {
     showBackdrop('CSV ready', 'Your sales report CSV has been generated.', 'success');
 }
 
+function filterSalesByCustomerType(sales) {
+    const customerFilter = customerTypeFilter.value;
+    return sales.filter((sale) => {
+        const isWalkIn = sale.isWalkIn === true || sale.soldTo === 'walk-in-customer';
+        return customerFilter === 'all'
+            || (customerFilter === 'walk-in' && isWalkIn)
+            || (customerFilter === 'registered' && !isWalkIn);
+    });
+}
+
 async function fetchSales(endpoint, params = {}) {
     try {
         const response = await fetch(endpoint, {
@@ -165,8 +179,9 @@ async function fetchSales(endpoint, params = {}) {
         }
 
         const data = await response.json();
-        if (data.status) {
-            generateAndDisplayCsv(data.log);
+        if (data.status && Array.isArray(data.log)) {
+            currentSalesReport = data.log;
+            generateAndDisplayCsv(filterSalesByCustomerType(currentSalesReport));
         } else {
             showBackdrop('Fetch failed', data.log || data.message || 'Unable to fetch sales report.', 'error');
         }
@@ -175,6 +190,12 @@ async function fetchSales(endpoint, params = {}) {
         showBackdrop('Fetch failed', 'An error occurred while fetching sales data.', 'error');
     }
 }
+
+customerTypeFilter.addEventListener('change', () => {
+    if (currentSalesReport.length > 0) {
+        generateAndDisplayCsv(filterSalesByCustomerType(currentSalesReport));
+    }
+});
 
 document.getElementById('fetchAllSalesBtn').addEventListener('click', () => {
     fetchSales('http://127.0.0.1:5000/fetchAllSalesReports');

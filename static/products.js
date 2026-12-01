@@ -7,6 +7,52 @@ document.addEventListener("DOMContentLoaded", function () {
   const closeBackdropBtn = document.getElementById("closeBackdropBtn");
   const categoryCount = document.getElementById("categoryCount");
   const unitCount = document.getElementById("unitCount");
+  const splitToggle = document.getElementById("isSplittable");
+  const splitFields = document.getElementById("splittableFields");
+  const tabletPriceInput = document.getElementById("tabletPrice");
+  const tabletPriceWarning = document.getElementById("tabletPriceWarning");
+  let tabletPriceManuallyEdited = false;
+
+  function updateTabletPriceSuggestion() {
+    const tabletsPerStrip = Number(document.getElementById("tabletsPerStrip").value);
+    const stripPrice = Number(document.getElementById("stripPrice").value);
+    const stripCostPrice = Number(document.getElementById("stripCostPrice").value);
+
+    if (!tabletPriceManuallyEdited && tabletsPerStrip > 0 && stripPrice > 0) {
+      tabletPriceInput.value = (Math.round((stripPrice / tabletsPerStrip) * 100) / 100).toFixed(2);
+    }
+
+    const tabletPrice = Number(tabletPriceInput.value);
+    const costPerTablet = tabletsPerStrip > 0 ? stripCostPrice / tabletsPerStrip : 0;
+    tabletPriceWarning.hidden = !(tabletPrice > 0 && costPerTablet > 0 && tabletPrice < costPerTablet);
+    tabletPriceWarning.textContent = tabletPriceWarning.hidden
+      ? ""
+      : `Warning: tablet price is below cost per tablet (${costPerTablet.toFixed(2)}).`;
+  }
+
+  function updateSplitFields() {
+    const enabled = splitToggle.checked;
+    splitFields.hidden = !enabled;
+    document.getElementById("normalQuantityGroup").hidden = enabled;
+    document.getElementById("standardCostPriceGroup").hidden = enabled;
+    document.getElementById("standardSalePriceGroup").hidden = enabled;
+    document.getElementById("productQuantity").required = !enabled;
+    document.getElementById("productCostPrice").required = !enabled;
+    document.getElementById("productSalePrice").required = !enabled;
+    ["tabletsPerStrip", "stripPrice", "tabletPrice", "stripCostPrice"].forEach((id) => {
+      document.getElementById(id).required = enabled;
+    });
+    updateTabletPriceSuggestion();
+  }
+
+  splitToggle.addEventListener("change", updateSplitFields);
+  ["tabletsPerStrip", "stripPrice", "stripCostPrice"].forEach((id) => {
+    document.getElementById(id).addEventListener("input", updateTabletPriceSuggestion);
+  });
+  tabletPriceInput.addEventListener("input", () => {
+    tabletPriceManuallyEdited = true;
+    updateTabletPriceSuggestion();
+  });
 
   function showBackdrop(title, message, type = "error") {
     backdropTitle.textContent = title;
@@ -168,6 +214,9 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     const productName = document.getElementById("productName").value.trim();
+    const genericName = document.getElementById("genericName").value.trim();
+    const barcode = document.getElementById("barcode").value.trim();
+    const isSplittable = splitToggle.checked;
     const productCostPrice = document.getElementById("productCostPrice").value;
     const productSalePrice = document.getElementById("productSalePrice").value;
     const productSerialNumber = document.getElementById("productSerialNumber").value.trim();
@@ -176,9 +225,32 @@ document.addEventListener("DOMContentLoaded", function () {
     const units = document.getElementById("units").value;
     const productImage = document.getElementById("productImage").value.trim();
 
-    if (!productName || !productCostPrice || !productSalePrice || !productSerialNumber || !productCategory || !productQuantity || !units || !productImage) {
+    if (!productName || !productSerialNumber || !productCategory || !units || !productImage ||
+        (!isSplittable && (!productCostPrice || !productSalePrice || productQuantity === ""))) {
       showBackdrop("Missing fields", "Please complete all product fields before submitting.", "error");
       return;
+    }
+
+    let tabletsPerStrip = 0;
+    let stripPrice = 0;
+    let tabletPrice = 0;
+    let stripCostPrice = 0;
+    let stockQuantity = parseInt(productQuantity, 10);
+    if (isSplittable) {
+      tabletsPerStrip = Number(document.getElementById("tabletsPerStrip").value);
+      stripPrice = Number(document.getElementById("stripPrice").value);
+      tabletPrice = Number(tabletPriceInput.value);
+      stripCostPrice = Number(document.getElementById("stripCostPrice").value);
+      const strips = Number(document.getElementById("stockStrips").value || "0");
+      const looseTablets = Number(document.getElementById("looseTablets").value || "0");
+      if (!Number.isInteger(tabletsPerStrip) || tabletsPerStrip <= 0 ||
+          !Number.isInteger(strips) || strips < 0 ||
+          !Number.isInteger(looseTablets) || looseTablets < 0 ||
+          stripPrice <= 0 || tabletPrice <= 0 || stripCostPrice <= 0) {
+        showBackdrop("Invalid split-product details", "Enter a positive tablet count and prices, plus valid strip and loose-tablet stock.", "error");
+        return;
+      }
+      stockQuantity = strips * tabletsPerStrip + looseTablets;
     }
 
     const userId = getUserIdFromToken(token);
@@ -193,13 +265,23 @@ document.addEventListener("DOMContentLoaded", function () {
     const payload = {
       userId,
       productName,
-      productCostPrice: parseFloat(productCostPrice),
-      productSalePrice: parseFloat(productSalePrice),
+      genericName,
+      barcode,
+      productCostPrice: isSplittable ? stripCostPrice : Number(productCostPrice),
+      productSalePrice: isSplittable ? stripPrice : Number(productSalePrice),
       productSerialNumber,
       productCategory,
-      productQuantity: parseInt(productQuantity, 10),
+      productQuantity: stockQuantity,
       units,
       productImage,
+      unitType: isSplittable ? "strip" : "single",
+      isSplittable,
+      tabletsPerStrip,
+      stripPrice,
+      tabletPrice,
+      stripCostPrice,
+      stockStrips: isSplittable ? parseInt(document.getElementById("stockStrips").value || "0", 10) : 0,
+      looseTablets: isSplittable ? parseInt(document.getElementById("looseTablets").value || "0", 10) : 0,
       others: { userName },
     };
 
@@ -216,6 +298,8 @@ document.addEventListener("DOMContentLoaded", function () {
       if (data.status) {
         showBackdrop("Success", "Product registered successfully.", "success");
         productForm.reset();
+        tabletPriceManuallyEdited = false;
+        updateSplitFields();
       } else {
         showBackdrop("Registration failed", data.log || "Unable to register the product.", "error");
       }
@@ -231,6 +315,7 @@ document.addEventListener("DOMContentLoaded", function () {
   });
 
   productForm.addEventListener("submit", registerProduct);
+  updateSplitFields();
   fetchUnits();
   fetchCategories();
 });

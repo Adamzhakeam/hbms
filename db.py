@@ -20,6 +20,8 @@
 import kisa_utils as kutils
 import os
 from datetime import datetime
+
+WALK_IN_CUSTOMER_ID = 'walk-in-customer'
 # ----- below is code to handle products-----
 '''
     this is module is responsible for handling the insertion of information about 
@@ -46,7 +48,10 @@ def insertProductIntoDb(product:dict)->dict:
             productInsertionResponse = db.insert(
                 'products',
                 [product['productId'],product['timestamp'],product['userId'],product['productName'],product['productCategory'],product['productCostPrice'],
-                product['productSalePrice'],product['productQuantity'],product['units'],product['productSerialNumber'],product['productImage'],product['others'],discount,discountExpiry]
+                product['productSalePrice'],product['productQuantity'],product['units'],product['productSerialNumber'],product['productImage'],product['others'],discount,discountExpiry,
+                product.get('unitType', 'single'), product.get('isSplittable', 0), product.get('tabletsPerStrip', 0),
+                product.get('stripPrice', 0), product.get('tabletPrice', 0), product.get('stripCostPrice', 0),
+                product.get('genericName', ''), product.get('barcode', '')]
                 
             )
             return {'status':True,'log':productInsertionResponse}
@@ -65,10 +70,16 @@ def editParticularProduct(productDetails:dict)->dict:
     dbTable = kutils.config.getValue('bmsDb/tables')
     print('edit products ',productDetails)
     with kutils.db.Api(dbPath,dbTable, readonly=False) as db:
+        columns = ['productName','productCategory','productCostPrice','productSalePrice','productQuantity','units']
+        values = [productDetails['productName'],productDetails['productCategory'],productDetails['productCostPrice'],
+                  productDetails['productSalePrice'],productDetails['productQuantity'],productDetails['units']]
+        for key in ('unitType', 'isSplittable', 'tabletsPerStrip', 'stripPrice', 'tabletPrice', 'stripCostPrice', 'genericName', 'barcode'):
+            if key in productDetails:
+                columns.append(key)
+                values.append(productDetails[key])
         productUpdateResponse = db.update('products',
-                                          ['productName','productCategory','productCostPrice','productSalePrice','productQuantity','units'],
-                                          [productDetails['productName'],productDetails['productCategory'],productDetails['productCostPrice'],
-                                           productDetails['productSalePrice'],productDetails['productQuantity'],productDetails['units']],
+                                          columns,
+                                          values,
                                           'productId = ?',[productDetails['productId']]
                                           )
         print(productUpdateResponse)
@@ -84,20 +95,16 @@ def updateProductQuantity(productDetails:dict)->dict:
     dbPath = kutils.config.getValue('bmsDb/dbPath')
     dbTable = kutils.config.getValue('bmsDb/tables')
     with kutils.db.Api(dbPath,dbTable, readonly=False) as db:
-        quantityFetchResults = db.fetch('products',['productQuantity'],
-                                        'productId = ?',[productDetails['productId']],
-                                        limit = 1,
-                                        returnDicts=True,
-                                        returnNamespaces= False,
-                                        parseJson= False,
-                                        returnGenerator=False)
-        currentQuantity = quantityFetchResults[0]['productQuantity']
-        quantintyUpdateResponse = db.update('products',
-                                            ['productQuantity'],
-                                            [currentQuantity-productDetails['productQuantity']],
-                                            'productId = ?',
-                                            [productDetails['productId']])
-        return(quantintyUpdateResponse)
+        stockDeduction = productDetails.get('stockQuantityDeduction', productDetails['productQuantity'])
+        cursor = db.cursor.execute(
+            'UPDATE products SET productQuantity = productQuantity - ? '
+            'WHERE productId = ? AND productQuantity >= ?',
+            [stockDeduction, productDetails['productId'], stockDeduction]
+        )
+        db.db.commit()
+        if cursor.rowcount == 0:
+            return {'status': False, 'log': 'Insufficient stock or product not found'}
+        return {'status': True, 'log': 'Stock updated', 'affectedRows': cursor.rowcount}
     
     
     
@@ -111,8 +118,8 @@ def fetchSpecificProduct(productDetails:dict)->dict:
     with kutils.db.Api(dbPath, dbTable, readonly=True) as db:
         productList = db.fetch(
             'products',
-            ['productId','productName','productCategory','productCostPrice','productSalePrice','productSalePrice','productQuantity',
-             'units','productSerialNumber','productImage'],
+            ['productId','productName','genericName','barcode','productCategory','productCostPrice','productSalePrice','productQuantity',
+             'units','productSerialNumber','productImage','unitType','isSplittable','tabletsPerStrip','stripPrice','tabletPrice','stripCostPrice'],
             'productName = ?',
             [productDetails['productName']],
             limit = 100,
@@ -140,8 +147,8 @@ def fetchSpecificProductById(productDetails:dict)->dict:
     with kutils.db.Api(dbPath, dbTable, readonly=True) as db:
         productList = db.fetch(
             'products',
-            ['productId','productName','productCategory','productCostPrice','productSalePrice','productSalePrice','productQuantity',
-             'units','productSerialNumber','others'],
+            ['productId','productName','productCategory','productCostPrice','productSalePrice','productQuantity',
+             'units','productSerialNumber','others','unitType','isSplittable','tabletsPerStrip','stripPrice','tabletPrice','stripCostPrice'],
             'productId = ?',
             [productDetails['productId']],
             limit = 1,
@@ -169,8 +176,8 @@ def fetchSpecificProductByPn(productDetails:dict)->dict:
     with kutils.db.Api(dbPath, dbTable, readonly=True) as db:
         productList = db.fetch(
             'products',
-            ['productId','productName','productCategory','productCostPrice','productSalePrice','productSalePrice','productQuantity',
-             'units','productSerialNumber','productImage'],
+            ['productId','productName','productCategory','productCostPrice','productSalePrice','productQuantity',
+             'units','productSerialNumber','productImage','unitType','isSplittable','tabletsPerStrip','stripPrice','tabletPrice','stripCostPrice'],
             'productSerialNumber = ?',
             [productDetails['productSerialNumber']],
             limit = 100,
@@ -200,8 +207,8 @@ def fetchSpecificProductByCategory(productDetails:dict)->dict:
     with kutils.db.Api(dbPath, dbTable, readonly=True) as db:
         productList = db.fetch(
             'products',
-            ['productId','productName','productCategory','productCostPrice','productSalePrice','productSalePrice','productQuantity',
-             'units','productSerialNumber','productImage'],
+            ['productId','productName','productCategory','productCostPrice','productSalePrice','productQuantity',
+             'units','productSerialNumber','productImage','unitType','isSplittable','tabletsPerStrip','stripPrice','tabletPrice','stripCostPrice'],
             'productCategory = ?',
             [productDetails['productCategory']],
             limit = 100,
@@ -319,6 +326,46 @@ def createTables():
     
     with kutils.db.Api(dbPath,dbTables, readonly=False) as db:
         creationResponse = db.createTables(dbTables)
+        if creationResponse['status']:
+            # Existing catalog quantities remain unchanged and default to whole, non-splittable units.
+            columns = {row[1] for row in db.cursor.execute('PRAGMA table_info(products)').fetchall()}
+            additions = {
+                'unitType': "TEXT NOT NULL DEFAULT 'single'",
+                'isSplittable': 'INTEGER NOT NULL DEFAULT 0',
+                'tabletsPerStrip': 'INTEGER NOT NULL DEFAULT 0',
+                'stripPrice': 'REAL NOT NULL DEFAULT 0',
+                'tabletPrice': 'REAL NOT NULL DEFAULT 0',
+                'stripCostPrice': 'REAL NOT NULL DEFAULT 0',
+                'genericName': "TEXT NOT NULL DEFAULT ''",
+                'barcode': "TEXT NOT NULL DEFAULT ''"
+            }
+            for column, definition in additions.items():
+                if column not in columns:
+                    db.cursor.execute(f'ALTER TABLE products ADD COLUMN {column} {definition}')
+            walkInCustomer = db.fetch(
+                'customers',
+                ['customerId'],
+                'customerId = ?',
+                [WALK_IN_CUSTOMER_ID],
+                limit=1,
+                returnDicts=True,
+                returnNamespaces=False,
+                parseJson=False,
+                returnGenerator=False
+            )
+            if not walkInCustomer:
+                seedResponse = db.insert('customers', [
+                    kutils.codes.new(),
+                    kutils.dates.currentTimestamp(),
+                    WALK_IN_CUSTOMER_ID,
+                    'Walk-in Customer',
+                    -1,
+                    'System',
+                    {'systemCustomer': True}
+                ])
+                if not seedResponse['status']:
+                    return seedResponse
+            db.db.commit()
         print('>>>>>>>>>>>>>>tables didnt exist')
     return creationResponse
 
@@ -346,6 +393,39 @@ def addSaleToDB(sales: dict) -> dict:
             [sales['entryId'], sales['saleId'], sales['timestamp'],sales['dateSold'], sales['grandTotal'], sales['numberOfItemsSold'], 
              sales['soldBy'],sales['soldTo'],sales['paymentType'], sales['paymentStatus'], sales['amountPaid'],sales['others']])
         return insertSaleStatus
+
+
+def attachSalesCustomerDisplayDetails(sales: list) -> list:
+    customerIds = {
+        sale.get('soldTo')
+        for sale in sales
+        if sale.get('soldTo') and sale.get('soldTo') != WALK_IN_CUSTOMER_ID
+    }
+    customerNames = {}
+    if customerIds:
+        dbPath = kutils.config.getValue("bmsDb/dbPath")
+        dbTable = kutils.config.getValue("bmsDb/tables")
+        placeholders = ','.join('?' for _ in customerIds)
+        with kutils.db.Api(dbPath, dbTable, readonly=True) as db:
+            customers = db.fetch(
+                'customers',
+                ['customerId', 'customerName'],
+                f'customerId IN ({placeholders})',
+                list(customerIds),
+                limit=len(customerIds),
+                returnDicts=True,
+                returnNamespaces=False,
+                parseJson=False,
+                returnGenerator=False
+            )
+        customerNames = {customer['customerId']: customer['customerName'] for customer in customers}
+
+    for sale in sales:
+        soldTo = sale.get('soldTo')
+        isWalkIn = soldTo == WALK_IN_CUSTOMER_ID
+        sale['isWalkIn'] = isWalkIn
+        sale['soldToName'] = 'Walk-in Customer' if isWalkIn else customerNames.get(soldTo, 'Unknown Customer')
+    return sales
     
 def fetchSpecificSale(saleDetails:dict) -> dict:
     '''
@@ -369,7 +449,7 @@ def fetchSpecificSale(saleDetails:dict) -> dict:
         )
         return {
             'status':True,
-            'log':specificSaleFetchResponse
+            'log':attachSalesCustomerDisplayDetails(specificSaleFetchResponse)
         }
 
 def fetchSpecificSaleById(saleDetails:dict) -> dict:
@@ -394,7 +474,7 @@ def fetchSpecificSaleById(saleDetails:dict) -> dict:
         )
         return {
             'status':True,
-            'log':specificSaleFetchResponse
+            'log':attachSalesCustomerDisplayDetails(specificSaleFetchResponse)
         }
 
     
@@ -421,7 +501,7 @@ def fetchSpecificSalesFromTo(saleDates:dict) -> dict:
         
         return {
             'status':True,
-            'log':specificSaleFetchResponse
+            'log':attachSalesCustomerDisplayDetails(specificSaleFetchResponse)
         }
     
 
@@ -449,7 +529,7 @@ def fetchAllSales()->dict:
         )
         return {
             'status':True,
-            'log':salesFetchResponse
+            'log':attachSalesCustomerDisplayDetails(salesFetchResponse)
         }
 
 # ---- the code below handles report generation of sales ---
@@ -480,7 +560,7 @@ def fetch_sales_with_pagination(limit: int, page: int) -> dict:
         
         return {
             'status': True,
-            'log': sales,
+            'log': attachSalesCustomerDisplayDetails(sales),
             'total':totalCount
         }
         
@@ -522,7 +602,7 @@ def fetchSpecificSaleReport(limit:int,page:int,saleDetails:dict) -> list:
         
         return {
             'status': True,
-            'log': specificSaleFetchResponse,
+            'log': attachSalesCustomerDisplayDetails(specificSaleFetchResponse),
             'total':totalCount
         }
         
@@ -564,7 +644,7 @@ def fetchSpecificSalesFromToReports(limit:int,page:int,saleDates:dict) -> list:
         
         return {
             'status': True,
-            'log': specificSaleFetchResponse,
+            'log': attachSalesCustomerDisplayDetails(specificSaleFetchResponse),
             'total':totalCount
         }
 
@@ -609,34 +689,105 @@ def addSingleProductSale(singleProductSales: list) -> dict:
     dbPath = kutils.config.getValue("bmsDb/dbPath")
     dbTable = kutils.config.getValue("bmsDb/tables")
     
-    status = True
-    log = ""
+    if not singleProductSales:
+        return {'status': False, 'log': 'At least one product sale is required'}
 
-    for productSale in singleProductSales:
-        # try:
-            # entryId, timestamp, saleId, productId, unitPrice, units, quantity, total,others = productSale.values()
+    preparedSales = []
+    stockRequested = {}
+    productStock = {}
+    with kutils.db.Api(dbPath, dbTable, readonly=True) as db:
+        for productSale in singleProductSales:
+            quantity = int(productSale.get('productQuantity', 0))
+            if quantity <= 0:
+                return {'status': False, 'log': 'Sale quantities must be greater than zero'}
 
-            with kutils.db.Api(dbPath, dbTable, readonly=False) as db:
-                insertStatus = db.insert(
-                    "productSales",
-                    [productSale['entryId'], productSale['timestamp'], productSale['dateSold'],productSale['saleId'], productSale['productId'], 
-                     productSale['unitPrice'], productSale['productQuantity'], productSale['units'], productSale['total'], productSale['others']]
+            productRows = db.fetch(
+                'products',
+                ['productName', 'productQuantity', 'productSalePrice', 'productCostPrice', 'units',
+                 'isSplittable', 'tabletsPerStrip', 'stripPrice', 'tabletPrice', 'stripCostPrice'],
+                'productId = ?',
+                [productSale['productId']],
+                limit=1,
+                returnDicts=True,
+                returnNamespaces=False,
+                parseJson=False,
+                returnGenerator=False
+            )
+            if not productRows:
+                return {'status': False, 'log': f"Product {productSale['productId']} was not found"}
+
+            product = productRows[0]
+            splittable = bool(product.get('isSplittable', 0))
+            saleUnitType = productSale.get('saleUnitType', 'single')
+            if splittable:
+                tabletsPerStrip = int(product.get('tabletsPerStrip') or 0)
+                if tabletsPerStrip <= 0 or saleUnitType not in ('strip', 'tablet'):
+                    return {'status': False, 'log': f"Invalid sale unit for {product['productName']}"}
+                # Stock is stored as tablets, so strip sales convert to tablets before deduction.
+                stockDeduction = quantity * tabletsPerStrip if saleUnitType == 'strip' else quantity
+                unitPrice = product.get('stripPrice') if saleUnitType == 'strip' else product.get('tabletPrice')
+                unitCost = product.get('stripCostPrice') if saleUnitType == 'strip' else (
+                    float(product.get('stripCostPrice') or 0) / tabletsPerStrip
                 )
-                response = updateProductQuantity(productSale)
-                print('productSubResp',response) 
-                
-                if not insertStatus['status']:
-                    status = False
-                    log += f"Failed to insert product sale: {productSale}\n"
-                    return {'status':status, 'log':log}
-        
-        # # except Exception as e:
-        #     status = False
-        #         log += f"Error processing product sale {productSale}: {e}\n"
-        #     return {'status':status, 'log':log}
-        # print(updateProductQuantity(productSale))
+                units = 'strips' if saleUnitType == 'strip' else 'tablets'
+            else:
+                stockDeduction = quantity
+                unitPrice = product.get('productSalePrice')
+                unitCost = product.get('productCostPrice')
+                units = productSale.get('units') or product.get('units') or 'units'
+                saleUnitType = 'single'
 
-    return {"status": status, "log": log}
+            if unitPrice is None or float(unitPrice) <= 0:
+                return {'status': False, 'log': f"Invalid sale price for {product['productName']}"}
+
+            stockRequested[productSale['productId']] = stockRequested.get(productSale['productId'], 0) + stockDeduction
+            productStock[productSale['productId']] = product
+            productSale['stockQuantityDeduction'] = stockDeduction
+            productSale['unitPrice'] = float(unitPrice)
+            productSale['total'] = round(float(unitPrice) * quantity, 2)
+            productSale['units'] = units
+            productSale['others'] = {
+                **(productSale.get('others') if isinstance(productSale.get('others'), dict) else {}),
+                'saleUnitType': saleUnitType,
+                'unitCost': float(unitCost or 0)
+            }
+            preparedSales.append(productSale)
+
+    for productId, requested in stockRequested.items():
+        product = productStock[productId]
+        available = int(product.get('productQuantity') or 0)
+        if requested > available:
+            if product.get('isSplittable') and int(product.get('tabletsPerStrip') or 0) > 0:
+                tabletsPerStrip = int(product['tabletsPerStrip'])
+                stockText = f"{available} tablets ({available // tabletsPerStrip} strips + {available % tabletsPerStrip} tablets)"
+            else:
+                stockText = f"{available} available"
+            return {'status': False, 'log': f"Only {stockText} left for {product['productName']}"}
+
+    with kutils.db.Api(dbPath, dbTable, readonly=False, transactionMode=True) as db:
+        for productSale in preparedSales:
+            cursor = db.cursor.execute(
+                'UPDATE products SET productQuantity = productQuantity - ? '
+                'WHERE productId = ? AND productQuantity >= ?',
+                [productSale['stockQuantityDeduction'], productSale['productId'], productSale['stockQuantityDeduction']]
+            )
+            if cursor.rowcount == 0:
+                return {'status': False, 'log': f"Insufficient stock for product {productSale['productId']}"}
+
+            insertStatus = db.insert(
+                "productSales",
+                [productSale['entryId'], productSale['timestamp'], productSale['dateSold'], productSale['saleId'],
+                 productSale['productId'], productSale['unitPrice'], productSale['productQuantity'],
+                 productSale['units'], productSale['total'], productSale['others']]
+            )
+            if not insertStatus['status']:
+                return {'status': False, 'log': f"Failed to insert product sale: {insertStatus['log']}"}
+
+        transactionResponse = db.commitTransaction()
+        if not transactionResponse['status']:
+            return {'status': False, 'log': transactionResponse['log']}
+
+    return {'status': True, 'log': ''}
 
 # --#-- the modules below are responsible for handling users----- #---#--#--#-
 
@@ -1038,8 +1189,8 @@ def fetchAllCustomers()->dict:
         customerFetchResponse = db.fetch(
             'customers',
             ['*'],
-            '',
-            [],limit = 100,
+            'customerId != ?',
+            [WALK_IN_CUSTOMER_ID],limit = 100,
             returnDicts= True,returnNamespaces=False,parseJson=False,returnGenerator=False
         )
         if len(customerFetchResponse) == 0:
@@ -2249,7 +2400,15 @@ def init():
                             productImage          varchar (255) not null,
                             others                 json,
                             discount               varchar(255) not null,
-                            discountExpiry          varchar(255) not null
+                            discountExpiry          varchar(255) not null,
+                            unitType                varchar(32) not null default 'single',
+                            isSplittable            integer not null default 0,
+                            tabletsPerStrip         integer not null default 0,
+                            stripPrice              real not null default 0,
+                            tabletPrice             real not null default 0,
+                            stripCostPrice          real not null default 0,
+                            genericName             text not null default '',
+                            barcode                 text not null default ''
                           
 
             ''',

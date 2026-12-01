@@ -21,6 +21,38 @@ document.addEventListener('DOMContentLoaded', () => {
 
 let currentPage = 1;
 let selectedProducts = [];
+let editingTabletPriceManuallyEdited = true;
+
+function updateEditTabletPriceSuggestion() {
+    const tabletsPerStrip = Number(document.getElementById('editTabletsPerStrip').value);
+    const stripPrice = Number(document.getElementById('editStripPrice').value);
+    const stripCostPrice = Number(document.getElementById('editStripCostPrice').value);
+    const tabletPrice = document.getElementById('editTabletPrice');
+    const warning = document.getElementById('editTabletPriceWarning');
+
+    if (!editingTabletPriceManuallyEdited && tabletsPerStrip > 0 && stripPrice > 0) {
+        tabletPrice.value = (Math.round((stripPrice / tabletsPerStrip) * 100) / 100).toFixed(2);
+    }
+
+    const costPerTablet = tabletsPerStrip > 0 ? stripCostPrice / tabletsPerStrip : 0;
+    warning.hidden = !(Number(tabletPrice.value) > 0 && costPerTablet > 0 && Number(tabletPrice.value) < costPerTablet);
+    warning.textContent = warning.hidden ? '' : `Warning: tablet price is below cost per tablet (${costPerTablet.toFixed(2)}).`;
+}
+
+function updateEditSplitFields() {
+    const enabled = document.getElementById('editIsSplittable').checked;
+    document.getElementById('editSplittableFields').hidden = !enabled;
+    document.getElementById('editNormalQuantityGroup').hidden = enabled;
+    document.getElementById('editStandardCostPriceGroup').hidden = enabled;
+    document.getElementById('editStandardSalePriceGroup').hidden = enabled;
+    document.getElementById('editProductQuantity').required = !enabled;
+    document.getElementById('editProductCostPrice').required = !enabled;
+    document.getElementById('editProductSalePrice').required = !enabled;
+    ['editTabletsPerStrip', 'editStripPrice', 'editTabletPrice', 'editStripCostPrice'].forEach(id => {
+        document.getElementById(id).required = enabled;
+    });
+    updateEditTabletPriceSuggestion();
+}
 
 function showNotice(title, message, type = 'error') {
     const backdrop = document.getElementById('backdrop');
@@ -85,7 +117,7 @@ function populateTable(products) {
             <td>${product.productName}</td>
             <td>${product.productSerialNumber}</td>
             <td>${product.productCategory}</td>
-            <td>${product.productQuantity}</td>
+            <td>${formatProductStock(product)}</td>
             <td>${product.productSalePrice}</td>
             <td>
                 <button class="action-btn" type="button" onclick="openEditModal('${product.productId}')">Edit</button>
@@ -94,6 +126,15 @@ function populateTable(products) {
         `;
         tableBody.appendChild(row);
     });
+}
+
+function formatProductStock(product) {
+    if (!Boolean(Number(product.isSplittable)) || !Number(product.tabletsPerStrip)) {
+        return product.productQuantity;
+    }
+    const stock = Number(product.productQuantity) || 0;
+    const perStrip = Number(product.tabletsPerStrip);
+    return `${Math.floor(stock / perStrip)} strips + ${stock % perStrip} tablets`;
 }
 
 function fetchNextPage() {
@@ -197,12 +238,25 @@ async function openEditModal(productId) {
         if (data.status) {
             const product = data.log[0];
             document.getElementById('editProductName').value = product.productName;
+            document.getElementById('editGenericName').value = product.genericName || '';
+            document.getElementById('editBarcode').value = product.barcode || '';
             document.getElementById('editProductSerialNumber').value = product.productSerialNumber;
             document.getElementById('editProductCategory').value = product.productCategory;
             document.getElementById('editProductCostPrice').value = product.productCostPrice;
             document.getElementById('editProductSalePrice').value = product.productSalePrice;
             document.getElementById('editProductQuantity').value = product.productQuantity;
             document.getElementById('editUnits').value = product.units;
+            const isSplittable = Boolean(Number(product.isSplittable));
+            const perStrip = Number(product.tabletsPerStrip) || 0;
+            document.getElementById('editIsSplittable').checked = isSplittable;
+            document.getElementById('editTabletsPerStrip').value = perStrip || '';
+            document.getElementById('editStripPrice').value = product.stripPrice || '';
+            document.getElementById('editTabletPrice').value = product.tabletPrice || '';
+            document.getElementById('editStripCostPrice').value = product.stripCostPrice || '';
+            document.getElementById('editStockStrips').value = perStrip ? Math.floor(Number(product.productQuantity) / perStrip) : 0;
+            document.getElementById('editLooseTablets').value = perStrip ? Number(product.productQuantity) % perStrip : 0;
+            editingTabletPriceManuallyEdited = true;
+            updateEditSplitFields();
             document.getElementById('editForm').setAttribute('data-product-id', product.productId);
             document.getElementById('editModal').classList.remove('hidden');
         } else {
@@ -222,15 +276,45 @@ function closeModal() {
 async function updateProduct(event) {
     event.preventDefault();
     const productId = document.getElementById('editForm').getAttribute('data-product-id');
+    const isSplittable = document.getElementById('editIsSplittable').checked;
+    const tabletsPerStrip = isSplittable ? Number(document.getElementById('editTabletsPerStrip').value) : 0;
+    const stripPrice = isSplittable ? Number(document.getElementById('editStripPrice').value) : 0;
+    const tabletPrice = isSplittable ? Number(document.getElementById('editTabletPrice').value) : 0;
+    const stripCostPrice = isSplittable ? Number(document.getElementById('editStripCostPrice').value) : 0;
+    const stockQuantity = isSplittable
+        ? Number(document.getElementById('editStockStrips').value) * tabletsPerStrip + Number(document.getElementById('editLooseTablets').value)
+        : parseInt(document.getElementById('editProductQuantity').value, 10);
+
+    if (isSplittable && (!Number.isInteger(tabletsPerStrip) || tabletsPerStrip <= 0 ||
+        stripPrice <= 0 || tabletPrice <= 0 || stripCostPrice <= 0 ||
+        !Number.isInteger(stockQuantity) || stockQuantity < 0 ||
+        !Number.isInteger(Number(document.getElementById('editStockStrips').value)) ||
+        !Number.isInteger(Number(document.getElementById('editLooseTablets').value)) ||
+        Number(document.getElementById('editStockStrips').value) < 0 ||
+        Number(document.getElementById('editLooseTablets').value) < 0)) {
+        showNotice('Invalid split-product details', 'Enter a positive tablet count and prices, plus valid strip and loose-tablet stock.', 'error');
+        return;
+    }
+
     const productDetails = {
         productId: productId,
         productName: document.getElementById('editProductName').value,
+        genericName: document.getElementById('editGenericName').value.trim(),
+        barcode: document.getElementById('editBarcode').value.trim(),
         productSerialNumber: document.getElementById('editProductSerialNumber').value,
         productCategory: document.getElementById('editProductCategory').value,
-        productCostPrice: parseInt(document.getElementById('editProductCostPrice').value),
-        productSalePrice: parseInt(document.getElementById('editProductSalePrice').value),
-        productQuantity: parseInt(document.getElementById('editProductQuantity').value),
-        units: document.getElementById('editUnits').value
+        productCostPrice: isSplittable ? stripCostPrice : Number(document.getElementById('editProductCostPrice').value),
+        productSalePrice: isSplittable ? stripPrice : Number(document.getElementById('editProductSalePrice').value),
+        productQuantity: stockQuantity,
+        units: document.getElementById('editUnits').value,
+        unitType: isSplittable ? 'strip' : 'single',
+        isSplittable,
+        tabletsPerStrip,
+        stripPrice,
+        tabletPrice,
+        stripCostPrice,
+        stockStrips: isSplittable ? Number(document.getElementById('editStockStrips').value) : 0,
+        looseTablets: isSplittable ? Number(document.getElementById('editLooseTablets').value) : 0
     };
 
     try {
@@ -250,11 +334,28 @@ async function updateProduct(event) {
         } else {
             showNotice('Update failed', data.log || 'Unable to update product.', 'error');
         }
+
     } catch (error) {
         console.error('Error updating product:', error);
         showNotice('Update failed', 'Unable to update product.', 'error');
     }
 }
+
+document.addEventListener('DOMContentLoaded', () => {
+    document.getElementById('editIsSplittable').addEventListener('change', updateEditSplitFields);
+    ['editTabletsPerStrip', 'editStripPrice'].forEach(id => {
+        document.getElementById(id).addEventListener('input', () => {
+            editingTabletPriceManuallyEdited = false;
+            updateEditTabletPriceSuggestion();
+        });
+    });
+    document.getElementById('editStripCostPrice').addEventListener('input', updateEditTabletPriceSuggestion);
+    document.getElementById('editTabletPrice').addEventListener('input', () => {
+        editingTabletPriceManuallyEdited = true;
+        updateEditTabletPriceSuggestion();
+    });
+    updateEditSplitFields();
+});
 
 function debounce(func, delay) {
     let timeout;

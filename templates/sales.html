@@ -48,6 +48,15 @@
             <div class="form-group">
               <label for="quantity">Quantity</label>
               <input type="number" id="quantity" name="quantity" min="1" placeholder="Enter quantity" required />
+              <p id="stockAvailable" class="stock-availability" aria-live="polite"></p>
+            </div>
+
+            <div class="form-group" id="saleUnitGroup" hidden>
+              <label for="saleUnitType">Unit to sell</label>
+              <select id="saleUnitType">
+                <option value="strip">Strip</option>
+                <option value="tablet">Tablet</option>
+              </select>
             </div>
 
             <div class="form-group">
@@ -78,7 +87,7 @@
           <div class="form-group">
             <label for="soldTo">Sold to</label>
             <select name="soldTo" id="soldTo" class="product-input" required>
-              <option value="" disabled selected>Select a customer</option>
+              <option value="walk-in-customer" selected>Walk-in Customer</option>
             </select>
           </div>
 
@@ -95,6 +104,7 @@
                   <tr>
                     <th>Product</th>
                     <th>Sale Price</th>
+                    <th>Unit</th>
                     <th>Quantity</th>
                     <th>Total</th>
                     <th>Remove</th>
@@ -102,7 +112,7 @@
                 </thead>
                 <tbody>
                   <tr>
-                    <td colspan="5" class="empty-state">No products selected yet.</td>
+                    <td colspan="6" class="empty-state">No products selected yet.</td>
                   </tr>
                 </tbody>
               </table>

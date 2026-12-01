@@ -36,18 +36,28 @@
                         </div>
 
                         <div class="field-group">
+                            <label for="genericName">Generic Name</label>
+                            <input type="text" id="genericName" name="genericName" placeholder="Optional generic name">
+                        </div>
+
+                        <div class="field-group">
+                            <label for="barcode">Barcode</label>
+                            <input type="text" id="barcode" name="barcode" placeholder="Optional barcode">
+                        </div>
+
+                        <div class="field-group">
                             <label for="productSerialNumber">Serial Number</label>
                             <input type="text" id="productSerialNumber" name="productSerialNumber" placeholder="Enter serial number" required>
                         </div>
 
-                        <div class="field-group">
+                        <div class="field-group" id="standardCostPriceGroup">
                             <label for="productCostPrice">Cost Price</label>
-                            <input type="number" id="productCostPrice" name="productCostPrice" placeholder="0" min="0" required>
+                            <input type="number" id="productCostPrice" name="productCostPrice" placeholder="0" min="0" step="0.01" required>
                         </div>
 
-                        <div class="field-group">
+                        <div class="field-group" id="standardSalePriceGroup">
                             <label for="productSalePrice">Sale Price</label>
-                            <input type="number" id="productSalePrice" name="productSalePrice" placeholder="0" min="0" required>
+                            <input type="number" id="productSalePrice" name="productSalePrice" placeholder="0" min="0" step="0.01" required>
                         </div>
 
                         <div class="field-group">
@@ -60,9 +70,46 @@
                             <select id="units" name="units" required></select>
                         </div>
 
-                        <div class="field-group full-width">
+                        <div class="field-group full-width" id="normalQuantityGroup">
                             <label for="productQuantity">Quantity</label>
                             <input type="number" id="productQuantity" name="productQuantity" placeholder="0" min="0" required>
+                        </div>
+
+                        <div class="field-group full-width split-toggle">
+                            <label for="isSplittable">
+                                <input type="checkbox" id="isSplittable" name="isSplittable">
+                                Can be sold as individual tablets?
+                            </label>
+                        </div>
+
+                        <div id="splittableFields" class="field-group full-width" hidden>
+                            <div class="grid-two">
+                                <div class="field-group">
+                                    <label for="tabletsPerStrip">Tablets per strip</label>
+                                    <input type="number" id="tabletsPerStrip" min="1" step="1">
+                                </div>
+                                <div class="field-group">
+                                    <label for="stripPrice">Strip price</label>
+                                    <input type="number" id="stripPrice" min="0.01" step="0.01">
+                                </div>
+                                <div class="field-group">
+                                    <label for="tabletPrice">Price per tablet</label>
+                                    <input type="number" id="tabletPrice" min="0.01" step="0.01">
+                                </div>
+                                <div class="field-group">
+                                    <label for="stripCostPrice">Cost price per strip</label>
+                                    <input type="number" id="stripCostPrice" min="0.01" step="0.01">
+                                </div>
+                                <div class="field-group">
+                                    <label for="stockStrips">Stock strips</label>
+                                    <input type="number" id="stockStrips" min="0" step="1" value="0">
+                                </div>
+                                <div class="field-group">
+                                    <label for="looseTablets">Loose tablets</label>
+                                    <input type="number" id="looseTablets" min="0" step="1" value="0">
+                                </div>
+                                <p id="tabletPriceWarning" class="field-warning" role="status" hidden></p>
+                            </div>
                         </div>
 
                         <div class="field-group full-width">

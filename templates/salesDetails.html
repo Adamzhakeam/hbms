@@ -34,6 +34,11 @@
                             <option value="today">Today</option>
                             <option value="thisMonth">This Month</option>
                         </select>
+                        <select id="customerTypeFilter" aria-label="Filter by customer type">
+                            <option value="all">All customers</option>
+                            <option value="walk-in">Walk-in customers</option>
+                            <option value="registered">Registered customers</option>
+                        </select>
                         <button class="secondary-btn" id="fetchAllSalesBtn" type="button">All Sales</button>
                         <button class="secondary-btn" id="fetchSpecificSalesBtn" type="button">Specific Date</button>
                         <button class="primary-btn" id="fetchSalesFromToBtn" type="button">Date Range</button>
@@ -65,6 +70,7 @@
                     <table id="salesTable">
                         <thead>
                             <tr>
+                                <th>Customer</th>
                                 <th>Sold By</th>
                                 <th>Items Sold</th>
                                 <th>Expected Amount</th>
@@ -75,7 +81,7 @@
                         </thead>
                         <tbody id="salesTableBody">
                             <tr>
-                                <td colspan="6" class="empty-state">Loading sales...</td>
+                                <td colspan="7" class="empty-state">Loading sales...</td>
                             </tr>
                         </tbody>
                     </table>

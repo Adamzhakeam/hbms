@@ -357,6 +357,33 @@ tbody tr:hover {
     gap: 16px;
 }
 
+#editSplittableFields[hidden],
+#editTabletPriceWarning[hidden],
+#editNormalQuantityGroup[hidden],
+#editStandardCostPriceGroup[hidden],
+#editStandardSalePriceGroup[hidden] {
+    display: none !important;
+}
+
+.split-toggle label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    text-transform: none;
+    letter-spacing: normal;
+}
+
+.split-toggle input {
+    width: 18px;
+    height: 18px;
+}
+
+.field-warning {
+    color: #b45309;
+    font-weight: 600;
+    grid-column: 1 / -1;
+}
+
 .full-width {
     grid-column: 1 / -1;
 }

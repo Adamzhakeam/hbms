@@ -3,6 +3,7 @@ from flask import Flask,request,jsonify,session, redirect, url_for,render_templa
 from functools import wraps
 from flask_cors import CORS
 import kisa_utils as kutils
+import math
 # import jwt
 from datetime import datetime, timedelta
 from auth_utils import generate_token, decode_token
@@ -424,17 +425,19 @@ def handleRegisterProduct():
     payload['productId'] = kutils.codes.new()
     payload['timestamp'] = kutils.dates.currentTimestamp()
     payload['others'] = {}
+    payload['genericName'] = str(payload.get('genericName') or '').strip()
+    payload['barcode'] = str(payload.get('barcode') or '').strip()
     payloadStructure = {
         'entryId':kutils.config.getValue('bmsDb/entryId'),
         'productId':kutils.config.getValue('bmsDb/productId'),
         'timestamp':kutils.config.getValue('bmsDb/timestamp'),
         'userId':kutils.config.getValue('bmsDb/userId'),
         'productName':kutils.config.getValue('bmsDb/productName'),
-        'productCostPrice':kutils.config.getValue('bmsDb/productCostPrice'),
-        'productSalePrice':kutils.config.getValue('bmsDb/productSalePrice'),
+        'productCostPrice':float|int,
+        'productSalePrice':float|int,
         'productSerialNumber':kutils.config.getValue('bmsDb/productSerialNumber'),
         'productCategory':kutils.config.getValue('bmsDb/productCategory'),
-        'productQuantity':kutils.config.getValue('bmsDb/quantity'),
+        'productQuantity':int,
         'units':kutils.config.getValue('bmsDb/units'),
         'productImage':kutils.config.getValue('bmsDb/productImage'),
         'others':kutils.config.getValue('bmsDb/others')
@@ -443,13 +446,57 @@ def handleRegisterProduct():
     
     productPayLoadvalidationResponse = kutils.structures.validator.validate(payload,payloadStructure)
     
-    if productPayLoadvalidationResponse['status']:
-        for key in payload:
-            if not payload[key]:
-                return {
-                    'status':False,
-                    'log': f'the value for {key} is missing please provide it '
-                }
+    if not productPayLoadvalidationResponse['status']:
+        return jsonify(productPayLoadvalidationResponse), 400
+
+    for key in payloadStructure:
+        if key in ('entryId', 'productId', 'timestamp', 'others'):
+            continue
+        if payload.get(key) is None or payload.get(key) == '' or (key != 'productQuantity' and not payload.get(key)):
+            return {
+                'status':False,
+                'log': f'the value for {key} is missing please provide it '
+            }
+    try:
+        isSplittable = payload.get('isSplittable', False) in (True, 1, '1', 'true', 'True', 'yes')
+        if isSplittable:
+            rawTabletsPerStrip = payload.get('tabletsPerStrip', 0)
+            rawStockStrips = payload.get('stockStrips', 0)
+            rawLooseTablets = payload.get('looseTablets', 0)
+            tabletsPerStrip = int(rawTabletsPerStrip)
+            stripPrice = float(payload.get('stripPrice', 0))
+            tabletPrice = float(payload.get('tabletPrice', 0))
+            stripCostPrice = float(payload.get('stripCostPrice', 0))
+            stockStrips = int(rawStockStrips)
+            looseTablets = int(rawLooseTablets)
+            if (float(rawTabletsPerStrip) != tabletsPerStrip or
+                float(rawStockStrips) != stockStrips or float(rawLooseTablets) != looseTablets):
+                return jsonify({'status': False, 'log': 'Tablet count and stock quantities must be whole numbers.'}), 400
+            if tabletsPerStrip <= 0 or not all(math.isfinite(price) and price > 0 for price in (stripPrice, tabletPrice, stripCostPrice)):
+                return jsonify({'status': False, 'log': 'Tablet count and strip/tablet prices must be greater than zero.'}), 400
+            if stockStrips < 0 or looseTablets < 0:
+                return jsonify({'status': False, 'log': 'Stock strips and loose tablets cannot be negative.'}), 400
+            # Convert entered strips and loose tablets into the shared tablet stock pool.
+            payload['productQuantity'] = stockStrips * tabletsPerStrip + looseTablets
+            payload.update({
+                'unitType': 'strip',
+                'isSplittable': 1,
+                'tabletsPerStrip': tabletsPerStrip,
+                'stripPrice': stripPrice,
+                'tabletPrice': tabletPrice,
+                'stripCostPrice': stripCostPrice
+            })
+        else:
+            payload.update({
+                'unitType': 'single',
+                'isSplittable': 0,
+                'tabletsPerStrip': 0,
+                'stripPrice': 0,
+                'tabletPrice': 0,
+                'stripCostPrice': 0
+            })
+    except (TypeError, ValueError):
+        return jsonify({'status': False, 'log': 'Tablet count, stock, and prices must be valid numbers.'}), 400
     print(">>>>>>",payload)
     productinsertionresponse = insertProductIntoDb(payload)
 
@@ -577,10 +624,10 @@ def handleEditProduct():
     payloadStructure = {
         'productId': kutils.config.getValue('bmsDb/productId'),
         'productName':kutils.config.getValue('bmsDb/productName'),
-        'productCostPrice':kutils.config.getValue('bmsDb/productCostPrice'),
-        'productSalePrice':kutils.config.getValue('bmsDb/productSalePrice'),
+        'productCostPrice':float|int,
+        'productSalePrice':float|int,
         'productCategory':kutils.config.getValue('bmsDb/productCategory'),
-        'productQuantity':kutils.config.getValue('bmsDb/productQuantity'),
+        'productQuantity':int,
         'units':kutils.config.getValue('bmsDb/units'),
         
     }
@@ -588,12 +635,52 @@ def handleEditProduct():
     editProductValidationResponse = kutils.structures.validator.validate(payload,payloadStructure)
     
     if editProductValidationResponse['status']:
-        for key in payload:
-            if not payload[key]:
+        for key in payloadStructure:
+            if payload.get(key) is None or payload.get(key) == '' or (key != 'productQuantity' and not payload.get(key)):
                 return {
                     'status':False,
                     'log':f'the value for {key } is missing please provide it '
                 }
+        if 'isSplittable' in payload:
+            try:
+                if payload['isSplittable'] in (True, 1, '1', 'true', 'True', 'yes'):
+                    rawTabletsPerStrip = payload.get('tabletsPerStrip', 0)
+                    rawStockStrips = payload.get('stockStrips', 0)
+                    rawLooseTablets = payload.get('looseTablets', 0)
+                    tabletsPerStrip = int(rawTabletsPerStrip)
+                    stripPrice = float(payload.get('stripPrice', 0))
+                    tabletPrice = float(payload.get('tabletPrice', 0))
+                    stripCostPrice = float(payload.get('stripCostPrice', 0))
+                    stockStrips = int(rawStockStrips)
+                    looseTablets = int(rawLooseTablets)
+                    if (float(rawTabletsPerStrip) != tabletsPerStrip or
+                        float(rawStockStrips) != stockStrips or float(rawLooseTablets) != looseTablets):
+                        return jsonify({'status': False, 'log': 'Tablet count and stock quantities must be whole numbers.'}), 400
+                    if tabletsPerStrip <= 0 or not all(math.isfinite(price) and price > 0 for price in (stripPrice, tabletPrice, stripCostPrice)):
+                        return jsonify({'status': False, 'log': 'Tablet count and strip/tablet prices must be greater than zero.'}), 400
+                    if stockStrips < 0 or looseTablets < 0:
+                        return jsonify({'status': False, 'log': 'Stock strips and loose tablets cannot be negative.'}), 400
+                    # Preserve stock in tablets when editing a split product.
+                    payload['productQuantity'] = stockStrips * tabletsPerStrip + looseTablets
+                    payload.update({
+                        'unitType': 'strip',
+                        'isSplittable': 1,
+                        'tabletsPerStrip': tabletsPerStrip,
+                        'stripPrice': stripPrice,
+                        'tabletPrice': tabletPrice,
+                        'stripCostPrice': stripCostPrice
+                    })
+                else:
+                    payload.update({
+                        'unitType': 'single',
+                        'isSplittable': 0,
+                        'tabletsPerStrip': 0,
+                        'stripPrice': 0,
+                        'tabletPrice': 0,
+                        'stripCostPrice': 0
+                    })
+            except (TypeError, ValueError):
+                return jsonify({'status': False, 'log': 'Tablet count, stock, and prices must be valid numbers.'}), 400
         print(payload[key])
         print('____',editParticularProduct(payload))
         editResponse = editParticularProduct(payload)
@@ -682,7 +769,7 @@ def handleAddSale():
     '''
         This endpoint is responsible for adding an entire sale to the database.
     '''
-    from db import addSaleToDB,addCreditDetailsToDb
+    from db import WALK_IN_CUSTOMER_ID, addSaleToDB, addCreditDetailsToDb
     payload = request.get_json()
 
     payload['entryId'] = kutils.codes.new()
@@ -697,19 +784,26 @@ def handleAddSale():
         'saleId': kutils.config.getValue('bmsDb/saleId'),
         'timestamp': kutils.config.getValue('bmsDb/timestamp'),
         'dateSold': kutils.config.getValue('bmsDb/dateSold'),
-        'grandTotal': kutils.config.getValue('bmsDb/grandTotal'),
+        'grandTotal': float|int,
         'numberOfItemsSold': kutils.config.getValue('bmsDb/numberOfItemsSold'),
         'soldBy': kutils.config.getValue('bmsDb/soldBy'),
         'soldTo': kutils.config.getValue('bmsDb/soldTo'),
         'paymentType': kutils.config.getValue('bmsDb/paymentType'),
         'paymentStatus': kutils.config.getValue('bmsDb/paymentStatus'),
-        'amountPaid': kutils.config.getValue('bmsDb/amountPaid'),
+        'amountPaid': float|int,
         'others': kutils.config.getValue('bmsDb/others')
     }
 
     saleValidationResponse = kutils.structures.validator.validate(payload, payloadStructure)
 
     if saleValidationResponse['status']:
+        if payload['soldTo'] == WALK_IN_CUSTOMER_ID:
+            if payload['paymentStatus'] != 'cleared' or payload['amountPaid'] < payload['grandTotal']:
+                return jsonify({
+                    'status': False,
+                    'log': 'Walk-in sales must be paid in full at the time of sale.'
+                }), 400
+
         for key in payload:
             if not payload[key]:
                 return jsonify({
@@ -879,10 +973,10 @@ def handleAddSingleProductSale():
         'timestamp': kutils.config.getValue('bmsDb/timestamp'),
         'saleId': kutils.config.getValue('bmsDb/saleId'),
         'productId': kutils.config.getValue('bmsDb/productId'),
-        'unitPrice': kutils.config.getValue('bmsDb/unitPrice'),
+        'unitPrice': float|int,
         'units': kutils.config.getValue('bmsDb/units'),
-        'productQuantity': kutils.config.getValue('bmsDb/productQuantity'),
-        'total': kutils.config.getValue('bmsDb/total'),
+        'productQuantity': int,
+        'total': float|int,
         'others': kutils.config.getValue('bmsDb/others')
     }]
     

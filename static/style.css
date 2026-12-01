@@ -452,6 +452,33 @@ button:active,
     gap: 18px;
 }
 
+#splittableFields[hidden],
+#tabletPriceWarning[hidden],
+#normalQuantityGroup[hidden],
+#standardCostPriceGroup[hidden],
+#standardSalePriceGroup[hidden] {
+    display: none !important;
+}
+
+.split-toggle label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    text-transform: none;
+    letter-spacing: normal;
+}
+
+.split-toggle input {
+    width: 18px;
+    height: 18px;
+}
+
+.field-warning {
+    color: #b45309;
+    font-weight: 600;
+    grid-column: 1 / -1;
+}
+
 .field-group {
     display: grid;
     gap: 8px;

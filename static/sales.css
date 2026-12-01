@@ -143,6 +143,16 @@ button:active {
     gap: 8px;
 }
 
+#saleUnitGroup[hidden] {
+    display: none !important;
+}
+
+.stock-availability {
+    min-height: 1.2em;
+    color: var(--sales-muted);
+    font-size: 0.85rem;
+}
+
 label {
     font-size: 0.8rem;
     text-transform: uppercase;
@@ -191,7 +201,7 @@ select:focus {
 #selectedProducts {
     width: 100%;
     border-collapse: collapse;
-    min-width: 640px;
+    min-width: 760px;
 }
 
 th, td {

@@ -145,12 +145,17 @@ document.addEventListener('DOMContentLoaded', () => {
         salesTableBody.innerHTML = '';
 
         if (!Array.isArray(sales) || sales.length === 0) {
-            salesTableBody.innerHTML = '<tr><td colspan="6" class="empty-state">No sales found for the selected period.</td></tr>';
+            salesTableBody.innerHTML = '<tr><td colspan="7" class="empty-state">No sales found for the selected period.</td></tr>';
             return;
         }
 
         sales.forEach(sale => {
             const productName = productNamesMap[sale.productId] || 'Unknown Product';
+            const saleDetails = parseSaleDetails(sale.others);
+            const unitCost = Number(saleDetails.unitCost);
+            const grossProfit = saleDetails.unitCost !== undefined && saleDetails.unitCost !== null && Number.isFinite(unitCost)
+                ? Number(sale.total || 0) - unitCost * Number(sale.quantity || 0)
+                : null;
             const row = document.createElement('tr');
             row.innerHTML = `
                 <td>${sale.saleId || '—'}</td>
@@ -159,9 +164,21 @@ document.addEventListener('DOMContentLoaded', () => {
                 <td>${sale.quantity || 0}</td>
                 <td>${sale.units || '—'}</td>
                 <td>${formatMoney(sale.total)}</td>
+                <td>${grossProfit === null ? '—' : formatMoney(grossProfit)}</td>
             `;
             salesTableBody.appendChild(row);
         });
+    }
+
+    function parseSaleDetails(value) {
+        if (value && typeof value === 'object') return value;
+        if (typeof value !== 'string' || !value) return {};
+        try {
+            return JSON.parse(value);
+        } catch (error) {
+            console.error('Unable to parse sale details:', error);
+            return {};
+        }
     }
 
     function formatMoney(value) {
